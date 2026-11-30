@@ -42,7 +42,7 @@ With `STATUSLINE_STYLE=plain`, the same segments without emoji, colored with ANS
 main★ | Opus 4.6 | 1M [█████░░░░░] 42% | 5h [████░░░░░░] 35% | 7d [██░░░░░░░░] 17% | Fable [█░░░░░░░░░] 10% | 14:20/16:50 (2h30m) | $0.42 1h4m
 ```
 
-Outside a git repository the plain style drops the branch segment instead of printing `(no git)`.
+Outside a git repository the plain style drops the branch segment instead of printing `(no git)`. It also leaves out the weekly reset day.
 
 ## How it works
 
@@ -140,6 +140,8 @@ Export in your shell profile or edit the top of `statusline.sh`:
 | `SHOW_DIR` | `0` | Set to `1` to start the line with the project directory name |
 | `SHOW_CONTEXT_TOKENS` | `0` | Set to `1` to show context as `194k/1000k` instead of a percentage |
 | `STATUSLINE_STYLE` | `emoji` | Set to `plain` for an emoji-free line in ANSI colors (see above) |
+| `SHOW_SESSIONS` | `0` | Set to `1` to show `×N`, the number of sessions whose transcript changed in the last `SESSION_ACTIVE_MIN` minutes (default `5`). Subagents are not counted |
+| `SHOW_BURN_RATE` | `0` | Set to `1` to show `🔥 2.5k/min`, the session's tokens per minute over the last `BURN_WINDOW_MIN` minutes (default `10`). Cache reads are left out. Only the last 400 lines (2 MB at most) of the transcript are read, so a busy session can cover less than the window |
 | `TIMEZONE` | *(system default)* | Override display timezone (e.g. `America/New_York`) |
 | `USAGE_FILE` | `~/.claude/usage-exact.json` | Cache file path |
 | `CREDENTIALS_FILE` | `~/.claude/.credentials.json` | OAuth credentials path (on macOS, the Keychain is read when this default file is missing) |
@@ -193,6 +195,11 @@ rm -f ~/.claude/hooks/statusline.sh
 rm -f ~/.claude/usage-exact.json
 # Remove the "statusLine" key from ~/.claude/settings.json
 ```
+
+## Contributors
+
+- [@joelrodriguez-creator](https://github.com/joelrodriguez-creator): macOS support, Keychain fallback and BSD-portable commands (#1)
+- [@Etienne-Bernoux](https://github.com/Etienne-Bernoux): effort level from stdin (#6), the plain style, the session counter and the burn rate (#7 to #10)
 
 ## License
 

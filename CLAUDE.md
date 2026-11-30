@@ -80,6 +80,8 @@ Tracked upstream: [anthropics/claude-code#13585](https://github.com/anthropics/c
 | `SHOW_DIR` | `0` | Leading project directory name (handles `\` paths) |
 | `SHOW_CONTEXT_TOKENS` | `0` | Context as `194k/1000k` (`total_input_tokens` = current context, not a session total) |
 | `STATUSLINE_STYLE` | `emoji` | `plain`: ANSI colors, 10-block `█` bars, `|` separator, 5h reset as its own segment, no `(no git)` placeholder |
+| `SHOW_SESSIONS` | `0` | `×N` session transcripts (`PROJECTS_DIR/<project>/<session>.jsonl`, depth 2 only, so subagents are left out) written in the last `SESSION_ACTIVE_MIN` minutes |
+| `SHOW_BURN_RATE` | `0` | Tokens/min from the last 400 lines of `transcript_path`: deduplicated on `message.id`, input + cache_creation + output (no cache_read), divided by `BURN_WINDOW_MIN` |
 | `USAGE_FILE` | `~/.claude/usage-exact.json` | Cache location |
 | `CREDENTIALS_FILE` | `~/.claude/.credentials.json` | OAuth token source; macOS Keychain fallback only when left at the default (tests pass `/dev/null`) |
 | `SETTINGS_FILE` | `~/.claude/settings.json` | Effort-level fallback when stdin has no `effort` (also used by tests) |

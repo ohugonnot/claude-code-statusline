@@ -16,6 +16,11 @@ SHOW_MODEL_WEEKLY="${SHOW_MODEL_WEEKLY:-1}"          # 0 = hide the per-model we
 SHOW_DIR="${SHOW_DIR:-0}"                            # 1 = lead with the project directory name
 SHOW_CONTEXT_TOKENS="${SHOW_CONTEXT_TOKENS:-0}"      # 1 = context as "194k/1000k" instead of a percentage
 STATUSLINE_STYLE="${STATUSLINE_STYLE:-emoji}"        # emoji | plain (ANSI colors, no emoji)
+SHOW_SESSIONS="${SHOW_SESSIONS:-0}"                  # 1 = count of sessions active in the last SESSION_ACTIVE_MIN minutes
+SESSION_ACTIVE_MIN="${SESSION_ACTIVE_MIN:-5}"
+PROJECTS_DIR="${PROJECTS_DIR:-$HOME/.claude/projects}"
+SHOW_BURN_RATE="${SHOW_BURN_RATE:-0}"                # 1 = tokens/min over the last BURN_WINDOW_MIN minutes
+BURN_WINDOW_MIN="${BURN_WINDOW_MIN:-10}"
 USAGE_FILE="${USAGE_FILE:-$HOME/.claude/usage-exact.json}"
 DEFAULT_CREDENTIALS_FILE="$HOME/.claude/.credentials.json"
 CREDENTIALS_FILE="${CREDENTIALS_FILE:-$DEFAULT_CREDENTIALS_FILE}"
@@ -135,6 +140,49 @@ render_quota_plain() {
     echo "${BAR_COLOR}${label} [${BAR_STR}] ${pct}%${C_RESET}"
 }
 
+# count_active_sessions <projects_dir> <minutes> → session transcripts written in the
+# last <minutes>. Depth 2 only (<project>/<session>.jsonl): subagent transcripts sit
+# one level deeper, in <project>/<session>/subagents/, and are not sessions.
+count_active_sessions() {
+    local dir="$1" minutes
+    minutes="$(num "$2")"
+    { [ -d "$dir" ] && [ "$minutes" -gt 0 ]; } || return
+    case "$dir" in -*) dir="./$dir" ;; esac   # a leading "-" would be read by find as an expression
+    # Trailing slash: find does not descend into a start point that is a symlink.
+    find "$dir/" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mmin "-$minutes" 2>/dev/null \
+        | wc -l | tr -d ' '
+}
+
+# burn_rate_per_min <transcript> <window_min> → tokens per minute over the window.
+# Deduplicated on message.id: the transcript logs each assistant message two or
+# three times. Counts input + cache_creation + output, not cache_read, which runs to
+# ~190k per turn and would drown the signal. Divides by the whole window, not the
+# observed span, so a single burst does not spike the number.
+# jq -R + fromjson? per line: the last line can be half-written while Claude Code
+# appends to it, and jq -s would then drop the whole read.
+burn_rate_per_min() {
+    local transcript="$1" window_min cutoff
+    window_min="$(num "$2")"
+    { [ -f "$transcript" ] && [ "$window_min" -gt 0 ]; } || return
+    cutoff=$(( $(date +%s) - window_min * 60 ))
+    # Byte cap first: a few huge lines (pasted images, big tool results) would
+    # otherwise cost a second per render. fromjson? skips the cut first line.
+    tail -c 2097152 "$transcript" 2>/dev/null | tail -n 400 | jq -R -n -j \
+        --argjson cutoff "$cutoff" --argjson win "$window_min" '
+        [ inputs | fromjson?
+          | select(type == "object" and .type == "assistant"
+                   and (.message.usage | type) == "object" and (.timestamp | type) == "string")
+          | { id: (.message.id // .uuid // "?"),
+              ts: (.timestamp | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601? // 0),
+              tok: ((.message.usage.input_tokens // 0)
+                    + (.message.usage.cache_creation_input_tokens // 0)
+                    + (.message.usage.output_tokens // 0)) }
+          | select(.ts >= $cutoff) ]
+        | unique_by(.id)
+        | if length == 0 then empty else ((map(.tok) | add) / $win | floor | tostring) end
+    ' 2>/dev/null
+}
+
 # ── Read JSON input from stdin ────────────────────────────────────────────────
 JSON=$(cat)
 
@@ -146,7 +194,7 @@ JSON=$(cat)
 # jq -j, not -r: the Windows jq.exe ends lines with \r\n, and read would keep the
 # \r on the last field.
 IFS=$'\x1f' read -r J_MODEL_DISPLAY J_MODEL_RAW J_CTX_PCT J_CTX_SIZE J_COST J_DURATION J_CWD \
-    J_RL_5H_PCT J_RL_5H_RESET J_RL_7D_PCT J_RL_7D_RESET J_EFFORT J_CTX_TOKENS \
+    J_RL_5H_PCT J_RL_5H_RESET J_RL_7D_PCT J_RL_7D_RESET J_EFFORT J_CTX_TOKENS J_TRANSCRIPT \
     < <(echo "$JSON" | jq -j '[
         (if .model | type == "object" then .model.display_name // "" else "" end),
         (if .model | type == "string" then .model else "" end),
@@ -160,7 +208,8 @@ IFS=$'\x1f' read -r J_MODEL_DISPLAY J_MODEL_RAW J_CTX_PCT J_CTX_SIZE J_COST J_DU
         (.rate_limits.seven_day.used_percentage // ""),
         (.rate_limits.seven_day.resets_at // ""),
         ((.effort | objects | .level | strings) // ""),
-        (.context_window.total_input_tokens // 0)
+        (.context_window.total_input_tokens // 0),
+        ((.transcript_path | strings) // "")
     ] | join("\u001f")' 2>/dev/null)
 
 # ── Model ─────────────────────────────────────────────────────────────────────
@@ -409,10 +458,26 @@ if [ "$SHOW_CONTEXT_TOKENS" = "1" ]; then
     fi
 fi
 
+SESSIONS_STR=""
+if [ "$SHOW_SESSIONS" = "1" ]; then
+    SESSIONS_N="$(num "$(count_active_sessions "$PROJECTS_DIR" "$SESSION_ACTIVE_MIN")")"
+    [ "$SESSIONS_N" -gt 0 ] && SESSIONS_STR="×${SESSIONS_N}"
+fi
+
+BURN_STR=""
+if [ "$SHOW_BURN_RATE" = "1" ] && [ -n "$J_TRANSCRIPT" ]; then
+    BURN_N="$(num "$(burn_rate_per_min "$J_TRANSCRIPT" "$BURN_WINDOW_MIN")")"
+    if [ "$BURN_N" -ge 1000 ]; then
+        BURN_STR="$(( BURN_N / 1000 )).$(( BURN_N % 1000 / 100 ))k/min"
+    elif [ "$BURN_N" -gt 0 ]; then
+        BURN_STR="${BURN_N}/min"
+    fi
+fi
+
 # ── Segments ──────────────────────────────────────────────────────────────────
 # One ordered list for both styles. Each seg_* renders itself for the active style
 # and appends to PARTS, or appends nothing when it has nothing to show.
-SEGMENTS=(dir branch model context session week timer cost)
+SEGMENTS=(dir branch model context session week timer burn sessions cost)
 PARTS=()
 
 seg_dir() {
@@ -494,6 +559,16 @@ seg_timer() {
         || tz_date "${TIMEZONE}" -r "$SESS_EPOCH" +"%H:%M" 2>/dev/null)
     [ -n "$clock" ] || return 0
     PARTS+=("${C_TIMER}$(tz_date "${TIMEZONE}" +"%H:%M")${C_DIM}/${clock} ($(format_remaining $(( SESS_EPOCH - NOW ))))${C_RESET}")
+}
+
+seg_burn() {
+    [ -n "$BURN_STR" ] || return 0
+    if is_plain; then PARTS+=("$BURN_STR"); else PARTS+=("🔥 $BURN_STR"); fi
+}
+
+seg_sessions() {
+    [ -n "$SESSIONS_STR" ] || return 0
+    PARTS+=("$SESSIONS_STR")
 }
 
 # Cost + duration, only when non-zero
