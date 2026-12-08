@@ -2,6 +2,8 @@
 # Tests for install.sh
 # shellcheck disable=SC2016  # single-quoted assertions are intentional
 
+# The tests isolate by faking HOME: an exported CLAUDE_CONFIG_DIR would send them to the real config.
+unset CLAUDE_CONFIG_DIR
 INSTALL_SH="$(dirname "$(realpath "$0")")/install.sh"
 PASS=0; FAIL=0
 

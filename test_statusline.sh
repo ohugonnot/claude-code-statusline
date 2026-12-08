@@ -3,6 +3,8 @@
 # shellcheck disable=SC1090  # source <(sed ...) — dynamic, can't be followed
 # shellcheck disable=SC2016  # single-quoted '$1.50' etc. are intentional literal assertions
 
+# The tests isolate by faking HOME: an exported CLAUDE_CONFIG_DIR would send them to the real config.
+unset CLAUDE_CONFIG_DIR
 STATUSLINE_SH="$(dirname "$(realpath "$0")")/statusline.sh"
 PASS=0; FAIL=0
 
