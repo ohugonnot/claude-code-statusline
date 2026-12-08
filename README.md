@@ -20,7 +20,7 @@ Color-coded progress bars: 🟢 under 50% │ 🟡 50-80% │ 🔴 80% and above
 
 | Segment | Example | Description |
 |---------|---------|-------------|
-| **Git** | `🌿 main★` | Current branch + `★` if dirty |
+| **Git** | `🌿 main★` | Current branch (`@abc1234` on a detached HEAD) + `★` if dirty |
 | **Model** | `Opus 4.6` | Active model. With effort set: `Opus 4.6/mx` |
 | **Context** | `🟢 Ctx ▓▓▓░░░ 42%` | Context window fill. Shows `1M` for 1M context |
 | **Session** | `⏳ 🟡 ▓▓░░░░ 35% ↻ 2h30m` | 5-hour session quota + countdown to reset |

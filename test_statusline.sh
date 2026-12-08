@@ -753,6 +753,61 @@ assert_eq "successful refresh wrote the cache" "yes" "$([ -s "$BO_DIR/usage.json
 assert_absent "successful refresh clears the failure stamp" "$BO_DIR/usage.json.fail"
 rm -rf "$BO_DIR"
 
+# Test 40 — model ids of versions without a hardcoded case follow the same short forms
+echo ""
+echo "-- Test 40: generic model id shortening --"
+while IFS='|' read -r model_id shown; do
+    OUT=$(run_statusline "{\"model\":\"$model_id\"}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_id -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+claude-opus-4-7|Opus 4.7
+claude-sonnet-4-7|Snt 4.7
+claude-haiku-4-7|Haiku 4
+claude-opus-4-10|Opus 4.10
+claude-opus-4-7-20260101|Opus 4.7
+claude-sonnet-4-20250514|claude-sonnet-4-20250514
+claude-3-5-sonnet-20241022|claude-3-5-sonnet-20241022
+CASES
+
+# Claude Code sends the model as an object: display_name when present, else id
+echo ""
+echo "-- Test 41: object-shaped model --"
+while IFS='|' read -r model_json shown; do
+    OUT=$(run_statusline "{\"model\":$model_json}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_json -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+{"id":"claude-sonnet-4-7","display_name":"Sonnet 4.7"}|Snt 4.7
+{"id":"claude-opus-4-7","display_name":"Opus 4.7 (1M context)"}|Opus 4.7
+{"id":"claude-haiku-4-7","display_name":"Haiku 4.7"}|Haiku 4
+{"id":"claude-opus-4-10","display_name":"Opus 4.10"}|Opus 4.10
+{"id":"claude-opus-4-7"}|Opus 4.7
+{"id":"claude-sonnet-4-6","display_name":"Sonnet 4.6"}|Snt 4.6
+{"id":"claude-sonnet-4-20250514"}|claude-sonnet-4-20250514
+{"id":"x","display_name":"Mystery 9"}|Mystery 9
+CASES
+
+# Test 39 — detached HEAD shows the short sha, "(no git)" is for non-repos only
+echo ""
+echo "-- Test 39: detached HEAD --"
+DH_DIR=$(mktemp -d /tmp/test-dh-XXXX)
+git -C "$DH_DIR" init -q
+git -C "$DH_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+DH_SHA=$(git -C "$DH_DIR" rev-parse --short HEAD)
+DH_JSON="{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$DH_DIR\"}}"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_not_contains "on a branch: no sha" "@$DH_SHA" "$OUT"
+git -C "$DH_DIR" checkout -q --detach
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: @short-sha" "🌿 @$DH_SHA" "$OUT"
+assert_not_contains "detached HEAD: not '(no git)'" "(no git)" "$OUT"
+echo x > "$DH_DIR/untracked"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: dirty marker" "@${DH_SHA}★" "$OUT"
+NOGIT_DIR=$(mktemp -d /tmp/test-nogit-XXXX)
+OUT=$(run_statusline "{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$NOGIT_DIR\"}}" USAGE_FILE=/dev/null)
+assert_contains "outside a work tree: still '(no git)'" "(no git)" "$OUT"
+rm -rf "$DH_DIR" "$NOGIT_DIR"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

@@ -198,7 +198,7 @@ IFS=$'\x1f' read -r J_MODEL_DISPLAY J_MODEL_RAW J_CTX_PCT J_CTX_SIZE J_COST J_DU
     J_RL_5H_PCT J_RL_5H_RESET J_RL_7D_PCT J_RL_7D_RESET J_EFFORT J_CTX_TOKENS J_TRANSCRIPT \
     < <(echo "$JSON" | jq -j '[
         (if .model | type == "object" then .model.display_name // "" else "" end),
-        (if .model | type == "string" then .model else "" end),
+        (if .model | type == "string" then .model elif .model | type == "object" then .model.id // "" else "" end),
         (.context_window.used_percentage // 0 | tostring | split(".")[0]),
         (.context_window.context_window_size // 0),
         (.cost.total_cost_usd // ""),
@@ -224,6 +224,18 @@ case "$MODEL" in
   claude-opus-4-5*|Opus\ 4.5*)     MODEL="Opus 4.5" ;;
   claude-haiku-4*|Haiku\ 4*)       MODEL="Haiku 4"  ;;
 esac
+# Versions without a case above, from an id or a display name. The minor is 1-2
+# digits so a date suffix (claude-sonnet-4-20250514) is never read as one.
+if [[ "$MODEL" =~ ^(claude-(opus|sonnet|haiku)-([0-9]+)-([0-9][0-9]?)|(Opus|Sonnet|Haiku)\ ([0-9]+)\.([0-9][0-9]?))($|[^0-9]) ]]; then
+    FAMILY="${BASH_REMATCH[2]}${BASH_REMATCH[5]}"
+    MAJOR="${BASH_REMATCH[3]}${BASH_REMATCH[6]}"
+    MINOR="${BASH_REMATCH[4]}${BASH_REMATCH[7]}"
+    case "$FAMILY" in
+        [Oo]pus)   MODEL="Opus $MAJOR.$MINOR" ;;
+        [Ss]onnet) MODEL="Snt $MAJOR.$MINOR" ;;
+        [Hh]aiku)  MODEL="Haiku $MAJOR" ;;
+    esac
+fi
 # strip control bytes — model name comes from untrusted JSON (terminal OSC injection)
 MODEL="${MODEL//[$'\x01'-$'\x1f'$'\x7f']/}"
 
@@ -268,6 +280,10 @@ CWD="$J_CWD"
 BRANCH="" DIRTY=""
 if [ -n "$CWD" ] && [ -d "$CWD" ]; then
     BRANCH=$(git -C "$CWD" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null)
+    if [ -z "$BRANCH" ]; then  # detached HEAD
+        BRANCH=$(git -C "$CWD" --no-optional-locks rev-parse --short HEAD 2>/dev/null)
+        [ -n "$BRANCH" ] && BRANCH="@$BRANCH"
+    fi
     if [ -n "$BRANCH" ] && git -C "$CWD" --no-optional-locks diff --quiet HEAD 2>/dev/null; then
         [ -n "$(git -C "$CWD" --no-optional-locks ls-files --others --exclude-standard 2>/dev/null)" ] && DIRTY="★"
     else
