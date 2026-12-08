@@ -18,6 +18,11 @@ done
 
 REPO_RAW="https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Claude Code runs the statusLine command from any cwd, so settings need an absolute path.
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    mkdir -p "$CLAUDE_DIR"
+    CLAUDE_DIR="$(cd "$CLAUDE_DIR" && pwd)"
+fi
 HOOKS_DIR="$CLAUDE_DIR/hooks"
 SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || echo "")"
@@ -123,4 +128,4 @@ echo ""
 echo "Done! Restart Claude Code to see the status line."
 echo ""
 echo "Test command:"
-echo "  echo '{\"model\":\"claude-sonnet-4-6\",\"context_window\":{\"used_percentage\":42}}' | bash $HOOKS_DIR/statusline.sh"
+echo "  echo '{\"model\":\"claude-sonnet-4-6\",\"context_window\":{\"used_percentage\":42}}' | bash \"$HOOKS_DIR/statusline.sh\""

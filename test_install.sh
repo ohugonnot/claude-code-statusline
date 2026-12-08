@@ -135,13 +135,19 @@ echo ""
 echo "=== Test 6: CLAUDE_CONFIG_DIR ==="
 FAKE_HOME6=$(mktemp -d); TMPDIRS+=("$FAKE_HOME6")
 CUSTOM_DIR="$FAKE_HOME6/my profile"
-HOME="$FAKE_HOME6" CLAUDE_CONFIG_DIR="$CUSTOM_DIR" bash "$INSTALL_SH" > /dev/null 2>&1
+OUT=$(HOME="$FAKE_HOME6" CLAUDE_CONFIG_DIR="$CUSTOM_DIR" bash "$INSTALL_SH" 2>&1)
 [ -f "$CUSTOM_DIR/hooks/statusline.sh" ] && INSTALLED=yes || INSTALLED=no
 assert_eq "script installed under CLAUDE_CONFIG_DIR" "yes" "$INSTALLED"
 assert_eq "settings.json written under CLAUDE_CONFIG_DIR" "command" "$(jq -r '.statusLine.type // ""' "$CUSTOM_DIR/settings.json" 2>/dev/null)"
 assert_eq "statusLine command points at the custom dir" "bash \"$CUSTOM_DIR/hooks/statusline.sh\"" "$(jq -r '.statusLine.command // ""' "$CUSTOM_DIR/settings.json" 2>/dev/null)"
 [ -e "$FAKE_HOME6/.claude" ] && LEFT=yes || LEFT=no
 assert_eq "nothing written under ~/.claude" "no" "$LEFT"
+assert_contains "test command quotes the script path" "| bash \"$CUSTOM_DIR/hooks/statusline.sh\"" "$OUT"
+
+# A relative CLAUDE_CONFIG_DIR must not reach settings.json as-is: Claude Code runs the command from any cwd.
+FAKE_HOME7=$(mktemp -d); TMPDIRS+=("$FAKE_HOME7")
+(cd "$FAKE_HOME7" && HOME="$FAKE_HOME7" CLAUDE_CONFIG_DIR="rel profile" bash "$INSTALL_SH" > /dev/null 2>&1)
+assert_eq "relative CLAUDE_CONFIG_DIR: command is absolute" "bash \"$FAKE_HOME7/rel profile/hooks/statusline.sh\"" "$(jq -r '.statusLine.command // ""' "$FAKE_HOME7/rel profile/settings.json" 2>/dev/null)"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
