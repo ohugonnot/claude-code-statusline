@@ -750,6 +750,28 @@ done <<'CASES'
 {"id":"x","display_name":"Mystery 9"}|Mystery 9
 CASES
 
+# Test 39 — detached HEAD shows the short sha, "(no git)" is for non-repos only
+echo ""
+echo "-- Test 39: detached HEAD --"
+DH_DIR=$(mktemp -d /tmp/test-dh-XXXX)
+git -C "$DH_DIR" init -q
+git -C "$DH_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+DH_SHA=$(git -C "$DH_DIR" rev-parse --short HEAD)
+DH_JSON="{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$DH_DIR\"}}"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_not_contains "on a branch: no sha" "@$DH_SHA" "$OUT"
+git -C "$DH_DIR" checkout -q --detach
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: @short-sha" "🌿 @$DH_SHA" "$OUT"
+assert_not_contains "detached HEAD: not '(no git)'" "(no git)" "$OUT"
+echo x > "$DH_DIR/untracked"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: dirty marker" "@${DH_SHA}★" "$OUT"
+NOGIT_DIR=$(mktemp -d /tmp/test-nogit-XXXX)
+OUT=$(run_statusline "{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$NOGIT_DIR\"}}" USAGE_FILE=/dev/null)
+assert_contains "outside a work tree: still '(no git)'" "(no git)" "$OUT"
+rm -rf "$DH_DIR" "$NOGIT_DIR"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
