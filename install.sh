@@ -19,6 +19,7 @@ done
 REPO_RAW="https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main"
 HOOKS_DIR="$HOME/.claude/hooks"
 SETTINGS_FILE="$HOME/.claude/settings.json"
+INSTALL_TTY="${INSTALL_TTY:-/dev/tty}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || echo "")"
 
 echo "=== Claude Code Status Line Installer ==="
@@ -39,7 +40,22 @@ done
 
 if [ ${#MISSING[@]} -gt 0 ]; then
     echo ""
-    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer
+    no_answer() {
+        echo "  Missing packages: ${MISSING[*]}" >&2
+        echo "  No terminal to ask on. Install them, then run this installer again." >&2
+        exit 1
+    }
+    # Fd 3 is where the answer comes from: stdin, as when run from a file
+    # (`yes | bash install.sh`), unless stdin is the script itself (`curl | bash`).
+    if [ -z "${BASH_SOURCE[0]:-}" ]; then
+        { : < "$INSTALL_TTY"; } 2>/dev/null || no_answer
+        # Not after `exec 3<&0`: bash 3.2 (macOS) crashes when fd 3 is reopened
+        # while stdin is the script.
+        exec 3< "$INSTALL_TTY"
+    else
+        exec 3<&0
+    fi
+    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3 || [ -n "$answer" ] || no_answer
     if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then
         if command -v apt >/dev/null 2>&1; then
             sudo apt install -y "${MISSING[@]}"
@@ -97,6 +113,7 @@ if [ -f "$SETTINGS_FILE" ]; then
         echo "  settings.json is not valid JSON — fix it manually, statusLine not configured" >&2
         exit 1
     fi
+    [ -e "$SETTINGS_FILE.bak" ] || cp -p "$SETTINGS_FILE" "$SETTINGS_FILE.bak"
     tmp="$(mktemp)"
     jq --argjson sl "$STATUS_LINE_CONFIG" '
       .statusLine = $sl |
@@ -107,7 +124,8 @@ if [ -f "$SETTINGS_FILE" ]; then
       # Clean up empty SessionStart array
       if .hooks.SessionStart == [] then del(.hooks.SessionStart) else . end |
       if .hooks == {} then del(.hooks) else . end
-    ' "$SETTINGS_FILE" > "$tmp" && mv "$tmp" "$SETTINGS_FILE"
+    ' "$SETTINGS_FILE" > "$tmp" && cat "$tmp" > "$SETTINGS_FILE"  # cat, not mv: keeps a symlinked settings.json
+    rm -f "$tmp"
     echo "  Updated statusLine in existing settings.json"
 else
     mkdir -p "$(dirname "$SETTINGS_FILE")"
