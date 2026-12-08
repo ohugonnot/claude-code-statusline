@@ -717,6 +717,22 @@ run_statusline "$BURN_JSON" USAGE_FILE=/dev/null SHOW_BURN_RATE=1 \
     BURN_WINDOW_MIN="x[\$(touch $BURN_CANARY)]" >/dev/null
 assert_absent "BURN_WINDOW_MIN goes through num()" "$BURN_CANARY"
 
+# Test 40 — model ids of versions without a hardcoded case follow the same short forms
+echo ""
+echo "-- Test 40: generic model id shortening --"
+while IFS='|' read -r model_id shown; do
+    OUT=$(run_statusline "{\"model\":\"$model_id\"}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_id -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+claude-opus-4-7|Opus 4.7
+claude-sonnet-4-7|Snt 4.7
+claude-haiku-4-7|Haiku 4
+claude-opus-4-10|Opus 4.10
+claude-opus-4-7-20260101|Opus 4.7
+claude-sonnet-4-20250514|claude-sonnet-4-20250514
+claude-3-5-sonnet-20241022|claude-3-5-sonnet-20241022
+CASES
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

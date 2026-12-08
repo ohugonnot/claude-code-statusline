@@ -223,6 +223,15 @@ case "$MODEL" in
   claude-opus-4-5*|Opus\ 4.5*)     MODEL="Opus 4.5" ;;
   claude-haiku-4*|Haiku\ 4*)       MODEL="Haiku 4"  ;;
 esac
+# Versions without a case above. The minor is 1-2 digits so a date suffix
+# (claude-sonnet-4-20250514) is never read as one.
+if [[ "$MODEL" =~ ^claude-(opus|sonnet|haiku)-([0-9]+)-([0-9][0-9]?)($|[^0-9]) ]]; then
+    case "${BASH_REMATCH[1]}" in
+        opus)   MODEL="Opus ${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" ;;
+        sonnet) MODEL="Snt ${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" ;;
+        haiku)  MODEL="Haiku ${BASH_REMATCH[2]}" ;;
+    esac
+fi
 # strip control bytes — model name comes from untrusted JSON (terminal OSC injection)
 MODEL="${MODEL//[$'\x01'-$'\x1f'$'\x7f']/}"
 
