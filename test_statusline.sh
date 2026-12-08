@@ -743,6 +743,14 @@ echo '{}' > "$BO_DIR/creds.json"
 rm -f "$BO_DIR/usage.json.fail"
 render_failing_api >/dev/null
 assert_absent "missing token is not stamped as an API failure" "$BO_DIR/usage.json.fail"
+
+# A refresh that works clears the stamp, so a later failure backs off from its own time.
+printf '#!/bin/sh\necho '"'"'{"five_hour":{"utilization":10,"resets_at":"2099-01-01T00:00:00+00:00"},"seven_day":{"utilization":20,"resets_at":"2099-01-01T00:00:00+00:00"}}'"'"'\n' > "$BO_DIR/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok"}}' > "$BO_DIR/creds.json"
+touch_ago 6 "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_eq "successful refresh wrote the cache" "yes" "$([ -s "$BO_DIR/usage.json" ] && echo yes || echo no)"
+assert_absent "successful refresh clears the failure stamp" "$BO_DIR/usage.json.fail"
 rm -rf "$BO_DIR"
 
 # ── Summary ───────────────────────────────────────────────────────────────────

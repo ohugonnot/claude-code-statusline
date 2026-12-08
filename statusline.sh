@@ -342,7 +342,7 @@ refresh_usage_api() {
                     } else null end))
         }
     }' > "$tmp"; then
-        mv "$tmp" "$USAGE_FILE"
+        mv "$tmp" "$USAGE_FILE" && rm -f "$REFRESH_FAIL_STAMP"
     else
         rm -f "$tmp"; return 1
     fi
