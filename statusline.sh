@@ -267,6 +267,10 @@ CWD="$J_CWD"
 BRANCH="" DIRTY=""
 if [ -n "$CWD" ] && [ -d "$CWD" ]; then
     BRANCH=$(git -C "$CWD" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null)
+    if [ -z "$BRANCH" ]; then  # detached HEAD
+        BRANCH=$(git -C "$CWD" --no-optional-locks rev-parse --short HEAD 2>/dev/null)
+        [ -n "$BRANCH" ] && BRANCH="@$BRANCH"
+    fi
     if [ -n "$BRANCH" ] && git -C "$CWD" --no-optional-locks diff --quiet HEAD 2>/dev/null; then
         [ -n "$(git -C "$CWD" --no-optional-locks ls-files --others --exclude-standard 2>/dev/null)" ] && DIRTY="★"
     else
