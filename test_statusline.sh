@@ -9,7 +9,7 @@ PASS=0; FAIL=0
 # Track temp files for cleanup
 TMPFILES=()
 cleanup_tests() {
-    for f in "${TMPFILES[@]}"; do rm -f "$f"; done
+    for f in "${TMPFILES[@]}"; do rm -f "$f" "$f.fail"; done
 }
 trap cleanup_tests EXIT INT TERM
 
@@ -276,6 +276,7 @@ assert_contains "100% all full" "▓▓▓▓▓▓" "$OUT"
 # Test 12 — Missing usage file
 echo ""
 echo "-- Test 12: no cache --"
+TMPFILES+=(/tmp/nonexistent-xxxxx.json)
 OUT=$(run_statusline '{"model":"claude-sonnet-4-6","context_window":{"used_percentage":20}}' \
     USAGE_FILE=/tmp/nonexistent-xxxxx.json)
 assert_not_contains "no ⏳" "⏳" "$OUT"
@@ -737,6 +738,11 @@ touch_ago 6 "$BO_DIR/usage.json.fail"
 render_failing_api >/dev/null
 assert_eq "failed refresh: retried once REFRESH_INTERVAL has passed" "2" "$(bo_calls)"
 assert_absent "failure leaves no cache to serve" "$BO_DIR/usage.json"
+
+echo '{}' > "$BO_DIR/creds.json"
+rm -f "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_absent "missing token is not stamped as an API failure" "$BO_DIR/usage.json.fail"
 rm -rf "$BO_DIR"
 
 # ── Summary ───────────────────────────────────────────────────────────────────

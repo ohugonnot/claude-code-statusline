@@ -161,11 +161,11 @@ You may have been rate-limited by the Anthropic API (e.g. `REFRESH_INTERVAL` was
 > **Multiple Claude Code windows?** When the API fallback is in use, all windows share the same cache file (`~/.claude/usage-exact.json`). Whichever window renders first past the `REFRESH_INTERVAL` mark calls the API and refreshes the cache for all others. On Linux a `flock` prevents simultaneous calls; macOS has no `flock`, so two windows refreshing at the same moment may each make one call. When the native stdin field is available, no API calls happen at all.
 
 **Usage bars missing?**
-Check that `~/.claude/.credentials.json` exists and contains a valid `claudeAiOauth.accessToken`. This file is created automatically when you log into Claude Code. On macOS, Claude Code stores the token in the Keychain instead, and the statusline reads it from there.
+Check that `~/.claude/.credentials.json` exists and contains a valid `claudeAiOauth.accessToken`. This file is created automatically when you log into Claude Code. On macOS, Claude Code stores the token in the Keychain instead, and the statusline reads it from there. After fixing it, the bars can take up to `REFRESH_INTERVAL` to show (a failed API call is not retried before then; the Force a refresh step below skips the wait).
 
 **Force a refresh:**
 ```bash
-rm -f ~/.claude/usage-exact.json
+rm -f ~/.claude/usage-exact.json ~/.claude/usage-exact.json.fail
 ```
 
 **Check cached data:**
@@ -192,7 +192,7 @@ tmux kill-session -t claude-usage-bg 2>/dev/null
 
 ```bash
 rm -f ~/.claude/hooks/statusline.sh
-rm -f ~/.claude/usage-exact.json
+rm -f ~/.claude/usage-exact.json ~/.claude/usage-exact.json.fail
 # Remove the "statusLine" key from ~/.claude/settings.json
 ```
 
