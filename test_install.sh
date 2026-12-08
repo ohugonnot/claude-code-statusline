@@ -130,6 +130,19 @@ assert_contains "error message mentions settings.json" "settings.json" "$ERR_OUT
 AFTER_CONTENT=$(cat "$FAKE_HOME3/.claude/settings.json")
 assert_eq "file unchanged after rejected install" "$ORIGINAL_CONTENT" "$AFTER_CONTENT"
 
+# ── Test 6: CLAUDE_CONFIG_DIR relocates the install ──────────────────────────
+echo ""
+echo "=== Test 6: CLAUDE_CONFIG_DIR ==="
+FAKE_HOME6=$(mktemp -d); TMPDIRS+=("$FAKE_HOME6")
+CUSTOM_DIR="$FAKE_HOME6/my profile"
+HOME="$FAKE_HOME6" CLAUDE_CONFIG_DIR="$CUSTOM_DIR" bash "$INSTALL_SH" > /dev/null 2>&1
+[ -f "$CUSTOM_DIR/hooks/statusline.sh" ] && INSTALLED=yes || INSTALLED=no
+assert_eq "script installed under CLAUDE_CONFIG_DIR" "yes" "$INSTALLED"
+assert_eq "settings.json written under CLAUDE_CONFIG_DIR" "command" "$(jq -r '.statusLine.type // ""' "$CUSTOM_DIR/settings.json" 2>/dev/null)"
+assert_eq "statusLine command points at the custom dir" "bash \"$CUSTOM_DIR/hooks/statusline.sh\"" "$(jq -r '.statusLine.command // ""' "$CUSTOM_DIR/settings.json" 2>/dev/null)"
+[ -e "$FAKE_HOME6/.claude" ] && LEFT=yes || LEFT=no
+assert_eq "nothing written under ~/.claude" "no" "$LEFT"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

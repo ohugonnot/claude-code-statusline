@@ -290,8 +290,19 @@ read_oauth_token() {
     # never fall through to the real Keychain.
     [ "$CREDENTIALS_FILE" = "$DEFAULT_CREDENTIALS_FILE" ] || return
     if [ "$(uname)" = "Darwin" ] && command -v security >/dev/null 2>&1; then
-        security find-generic-password -s "Claude Code-credentials" -a "$(whoami)" -w 2>/dev/null \
-            | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null
+        local service services=("Claude Code-credentials") profile_hash token
+        # With CLAUDE_CONFIG_DIR, recent Claude Code keeps the login under a
+        # per-profile service: sha256 of the dir as given, first 8 hex chars.
+        # Older versions use the plain name, so it stays as the fallback.
+        if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+            profile_hash=$(printf %s "$CLAUDE_CONFIG_DIR" | { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-8)
+            [ -n "$profile_hash" ] && services=("Claude Code-credentials-$profile_hash" "${services[@]}")
+        fi
+        for service in "${services[@]}"; do
+            token=$(security find-generic-password -s "$service" -a "$(whoami)" -w 2>/dev/null \
+                | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+            [ -n "$token" ] && { echo "$token"; return; }
+        done
     fi
 }
 

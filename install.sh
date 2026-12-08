@@ -17,8 +17,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_RAW="https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main"
-HOOKS_DIR="$HOME/.claude/hooks"
-SETTINGS_FILE="$HOME/.claude/settings.json"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+HOOKS_DIR="$CLAUDE_DIR/hooks"
+SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || echo "")"
 
 echo "=== Claude Code Status Line Installer ==="
@@ -90,7 +91,9 @@ echo "  Done"
 echo ""
 echo "Configuring Claude Code..."
 
-STATUS_LINE_CONFIG='{"type":"command","command":"bash ~/.claude/hooks/statusline.sh"}'
+STATUS_LINE_COMMAND='bash ~/.claude/hooks/statusline.sh'
+[ -z "${CLAUDE_CONFIG_DIR:-}" ] || STATUS_LINE_COMMAND="bash \"$HOOKS_DIR/statusline.sh\""
+STATUS_LINE_CONFIG=$(jq -nc --arg command "$STATUS_LINE_COMMAND" '{type: "command", command: $command}')
 
 if [ -f "$SETTINGS_FILE" ]; then
     if ! jq empty "$SETTINGS_FILE" 2>/dev/null; then

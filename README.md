@@ -74,7 +74,7 @@ If Anthropic removes this endpoint, the script still works for subscribers via t
 irm https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main/install.ps1 | iex
 ```
 
-This installs Git for Windows and `jq` via `winget` if they are missing, downloads the script, and registers it in `%USERPROFILE%\.claude\settings.json` (your existing file is backed up to `settings.json.bak`). Then open a **new** terminal and restart Claude Code.
+This installs Git for Windows and `jq` via `winget` if they are missing, downloads the script, and registers it in `%USERPROFILE%\.claude\settings.json` (`install.ps1` ignores `CLAUDE_CONFIG_DIR`; with a custom directory, copy the files by hand as in the manual install) (your existing file is backed up to `settings.json.bak`). Then open a **new** terminal and restart Claude Code.
 
 With a custom refresh interval (e.g. every 2 minutes):
 
@@ -143,7 +143,7 @@ Export in your shell profile or edit the top of `statusline.sh`:
 | `SHOW_SESSIONS` | `0` | Set to `1` to show `×N`, the number of sessions whose transcript changed in the last `SESSION_ACTIVE_MIN` minutes (default `5`). Subagents are not counted |
 | `SHOW_BURN_RATE` | `0` | Set to `1` to show `🔥 2.5k/min`, the session's tokens per minute over the last `BURN_WINDOW_MIN` minutes (default `10`). Cache reads are left out. Only the last 400 lines (2 MB at most) of the transcript are read, so a busy session can cover less than the window |
 | `TIMEZONE` | *(system default)* | Override display timezone (e.g. `America/New_York`) |
-| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code config directory; default location of the cache, credentials, settings and `projects/` |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code config directory; default location of the cache, credentials, settings and `projects/`; on macOS the Keychain item `Claude Code-credentials-<first 8 hex of sha256 of this path>` is tried before `Claude Code-credentials`; `install.sh` installs there too |
 | `USAGE_FILE` | `~/.claude/usage-exact.json` | Cache file path |
 | `CREDENTIALS_FILE` | `~/.claude/.credentials.json` | OAuth credentials path (on macOS, the Keychain is read when this default file is missing) |
 | `SETTINGS_FILE` | `~/.claude/settings.json` | Effort level, used only when Claude Code does not send it on stdin |

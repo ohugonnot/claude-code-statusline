@@ -540,6 +540,25 @@ assert_not_contains "token never in curl argv (visible in ps)" "tok-from-keychai
 run_fake_home "$NO_RL" CREDENTIALS_FILE=/dev/null >/dev/null
 assert_eq "explicit CREDENTIALS_FILE never falls back to the Keychain" "" "$(cat "$CALLS")"
 
+# Claude Code names the Keychain item after the profile: sha256 of the config dir, first 8 hex.
+cat > "$FAKE_HOME/bin/security" <<EOF
+#!/bin/sh
+while [ \$# -gt 0 ]; do [ "\$1" = -s ] && service="\$2"; shift; done
+echo "\$service" >> "$CALLS"
+[ -n "\$KEYCHAIN_ONLY" ] && [ "\$service" != "\$KEYCHAIN_ONLY" ] && exit 44
+echo '{"claudeAiOauth":{"accessToken":"tok-from-keychain"}}'
+EOF
+CFG_DIR="/tmp/my config"
+CFG_SUFFIX=$(printf %s "$CFG_DIR" | sha256sum | cut -c1-8)
+run_fake_home "$NO_RL" CLAUDE_CONFIG_DIR="$CFG_DIR" >/dev/null
+assert_eq "CLAUDE_CONFIG_DIR: suffixed Keychain service queried first" "Claude Code-credentials-$CFG_SUFFIX" "$(head -1 "$CALLS")"
+run_fake_home "$NO_RL" CLAUDE_CONFIG_DIR="$CFG_DIR" KEYCHAIN_ONLY="Claude Code-credentials" >/dev/null
+assert_contains "CLAUDE_CONFIG_DIR: falls back to the unsuffixed service" "Bearer tok-from-keychain" "$(cat "$CALLS")"
+assert_eq "CLAUDE_CONFIG_DIR: suffixed then unsuffixed lookup" "Claude Code-credentials-$CFG_SUFFIX
+Claude Code-credentials" "$(grep -v curl "$CALLS")"
+run_fake_home "$NO_RL" >/dev/null
+assert_eq "no CLAUDE_CONFIG_DIR: only the unsuffixed service" "Claude Code-credentials" "$(grep -v curl "$CALLS")"
+
 fake_os Linux
 run_fake_home "$NO_RL" >/dev/null
 assert_eq "no Keychain lookup outside macOS" "" "$(cat "$CALLS")"
