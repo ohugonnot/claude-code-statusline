@@ -130,6 +130,41 @@ assert_contains "error message mentions settings.json" "settings.json" "$ERR_OUT
 AFTER_CONTENT=$(cat "$FAKE_HOME3/.claude/settings.json")
 assert_eq "file unchanged after rejected install" "$ORIGINAL_CONTENT" "$AFTER_CONTENT"
 
+# ── Test 4: missing packages, piped stdin (curl | bash) ──────────────────────
+# An empty PATH hides jq and curl. INSTALL_TTY stands in for /dev/tty.
+echo ""
+echo "=== Test 4: missing packages — prompt on the terminal, never on the pipe ==="
+FAKE_HOME4=$(mktemp -d); TMPDIRS+=("$FAKE_HOME4")
+mkdir "$FAKE_HOME4/empty-path"
+BASH_BIN=$(command -v bash)
+run_without_deps() {  # <tty file> — stdin is closed like an exhausted pipe
+    env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY="$1" "$BASH_BIN" "$INSTALL_SH" 2>&1 < /dev/null
+}
+
+OUT=$(run_without_deps /nonexistent); EXIT_CODE=$?
+assert_nonzero "no terminal: exits non-zero" "$EXIT_CODE"
+assert_contains "no terminal: names the missing packages" "jq curl" "$OUT"
+[ -e "$FAKE_HOME4/.claude/hooks/statusline.sh" ] && INSTALLED=yes || INSTALLED=no
+assert_eq "no terminal: nothing installed" "no" "$INSTALLED"
+
+echo n > "$FAKE_HOME4/tty-answer"
+OUT=$(run_without_deps "$FAKE_HOME4/tty-answer")
+assert_contains "answer is read from the terminal, not stdin" "Skipped" "$OUT"
+
+# ── Test 5: settings.json backup and symlink ─────────────────────────────────
+echo ""
+echo "=== Test 5: settings.json backed up, symlink kept ==="
+FAKE_HOME5=$(mktemp -d); TMPDIRS+=("$FAKE_HOME5")
+mkdir -p "$FAKE_HOME5/.claude" "$FAKE_HOME5/dotfiles"
+printf '{"theme":"dark"}' > "$FAKE_HOME5/dotfiles/settings.json"
+ln -s "$FAKE_HOME5/dotfiles/settings.json" "$FAKE_HOME5/.claude/settings.json"
+
+run_install "$FAKE_HOME5" > /dev/null
+[ -L "$FAKE_HOME5/.claude/settings.json" ] && LINKED=yes || LINKED=no
+assert_eq "symlinked settings.json is still a symlink" "yes" "$LINKED"
+assert_eq "statusLine written through the symlink" "command" "$(jq -r '.statusLine.type // ""' "$FAKE_HOME5/dotfiles/settings.json")"
+assert_eq "original settings saved to settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

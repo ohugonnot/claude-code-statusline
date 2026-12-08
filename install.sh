@@ -19,6 +19,7 @@ done
 REPO_RAW="https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main"
 HOOKS_DIR="$HOME/.claude/hooks"
 SETTINGS_FILE="$HOME/.claude/settings.json"
+INSTALL_TTY="${INSTALL_TTY:-/dev/tty}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || echo "")"
 
 echo "=== Claude Code Status Line Installer ==="
@@ -39,7 +40,13 @@ done
 
 if [ ${#MISSING[@]} -gt 0 ]; then
     echo ""
-    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer
+    # Under `curl | bash` stdin is the script itself, so ask on the terminal.
+    if ! { : < "$INSTALL_TTY"; } 2>/dev/null; then
+        echo "  Missing packages: ${MISSING[*]}" >&2
+        echo "  No terminal to ask on. Install them, then run this installer again." >&2
+        exit 1
+    fi
+    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer < "$INSTALL_TTY"
     if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then
         if command -v apt >/dev/null 2>&1; then
             sudo apt install -y "${MISSING[@]}"
@@ -97,6 +104,7 @@ if [ -f "$SETTINGS_FILE" ]; then
         echo "  settings.json is not valid JSON — fix it manually, statusLine not configured" >&2
         exit 1
     fi
+    cp "$SETTINGS_FILE" "$SETTINGS_FILE.bak"
     tmp="$(mktemp)"
     jq --argjson sl "$STATUS_LINE_CONFIG" '
       .statusLine = $sl |
@@ -107,7 +115,8 @@ if [ -f "$SETTINGS_FILE" ]; then
       # Clean up empty SessionStart array
       if .hooks.SessionStart == [] then del(.hooks.SessionStart) else . end |
       if .hooks == {} then del(.hooks) else . end
-    ' "$SETTINGS_FILE" > "$tmp" && mv "$tmp" "$SETTINGS_FILE"
+    ' "$SETTINGS_FILE" > "$tmp" && cat "$tmp" > "$SETTINGS_FILE"  # cat, not mv: keeps a symlinked settings.json
+    rm -f "$tmp"
     echo "  Updated statusLine in existing settings.json"
 else
     mkdir -p "$(dirname "$SETTINGS_FILE")"
