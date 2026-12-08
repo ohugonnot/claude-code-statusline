@@ -40,18 +40,22 @@ done
 
 if [ ${#MISSING[@]} -gt 0 ]; then
     echo ""
+    no_answer() {
+        echo "  Missing packages: ${MISSING[*]}" >&2
+        echo "  No terminal to ask on. Install them, then run this installer again." >&2
+        exit 1
+    }
     # Fd 3 is where the answer comes from: stdin, as when run from a file
     # (`yes | bash install.sh`), unless stdin is the script itself (`curl | bash`).
-    exec 3<&0
     if [ -z "${BASH_SOURCE[0]:-}" ]; then
-        if ! { : < "$INSTALL_TTY"; } 2>/dev/null; then
-            echo "  Missing packages: ${MISSING[*]}" >&2
-            echo "  No terminal to ask on. Install them, then run this installer again." >&2
-            exit 1
-        fi
+        { : < "$INSTALL_TTY"; } 2>/dev/null || no_answer
+        # Not after `exec 3<&0`: bash 3.2 (macOS) crashes when fd 3 is reopened
+        # while stdin is the script.
         exec 3< "$INSTALL_TTY"
+    else
+        exec 3<&0
     fi
-    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3
+    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3 || no_answer
     if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then
         if command -v apt >/dev/null 2>&1; then
             sudo apt install -y "${MISSING[@]}"

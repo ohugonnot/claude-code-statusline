@@ -157,6 +157,11 @@ assert_contains "answer is read from the terminal, not stdin" "Skipped" "$OUT"
 echo n | env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY=/nonexistent "$BASH_BIN" "$INSTALL_SH" > "$FAKE_HOME4/direct-out" 2>&1
 assert_contains "script run from a file: answer is read from stdin" "Skipped" "$(cat "$FAKE_HOME4/direct-out")"
 
+# stdin at EOF (`bash install.sh </dev/null`): same message as no terminal, not a silent exit.
+OUT=$(env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY=/nonexistent "$BASH_BIN" "$INSTALL_SH" 2>&1 < /dev/null); EXIT_CODE=$?
+assert_nonzero "stdin at EOF: exits non-zero" "$EXIT_CODE"
+assert_contains "stdin at EOF: says to install and run again" "run this installer again" "$OUT"
+
 # ── Test 5: settings.json backup and symlink ─────────────────────────────────
 echo ""
 echo "=== Test 5: settings.json backed up, symlink kept ==="
@@ -164,11 +169,17 @@ FAKE_HOME5=$(mktemp -d); TMPDIRS+=("$FAKE_HOME5")
 mkdir -p "$FAKE_HOME5/.claude" "$FAKE_HOME5/dotfiles"
 printf '{"theme":"dark"}' > "$FAKE_HOME5/dotfiles/settings.json"
 ln -s "$FAKE_HOME5/dotfiles/settings.json" "$FAKE_HOME5/.claude/settings.json"
+[ -L "$FAKE_HOME5/.claude/settings.json" ] && CAN_SYMLINK=yes || CAN_SYMLINK=no
 
 run_install "$FAKE_HOME5" > /dev/null
-[ -L "$FAKE_HOME5/.claude/settings.json" ] && LINKED=yes || LINKED=no
-assert_eq "symlinked settings.json is still a symlink" "yes" "$LINKED"
-assert_eq "statusLine written through the symlink" "command" "$(jq -r '.statusLine.type // ""' "$FAKE_HOME5/dotfiles/settings.json")"
+if [ "$CAN_SYMLINK" = yes ]; then
+    [ -L "$FAKE_HOME5/.claude/settings.json" ] && LINKED=yes || LINKED=no
+    assert_eq "symlinked settings.json is still a symlink" "yes" "$LINKED"
+    assert_eq "statusLine written through the symlink" "command" "$(jq -r '.statusLine.type // ""' "$FAKE_HOME5/dotfiles/settings.json")"
+else
+    # Git Bash copies on `ln -s` unless symlinks are enabled
+    echo "  - skipped: symlink checks (ln -s made a copy)"
+fi
 assert_eq "original settings saved to settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
 
 
