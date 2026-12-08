@@ -27,7 +27,7 @@ bash install.sh --refresh 120  # custom interval
 Three files, single-purpose each:
 
 - **statusline.sh** (core) — Claude Code status line hook. Reads JSON from stdin (model, context_window, workspace, rate_limits, effort), outputs a formatted status string. Uses native stdin `rate_limits` when present, else refreshes via API when cache is stale.
-- **install.sh** — Copies `statusline.sh` to `~/.claude/hooks/`, updates `~/.claude/settings.json`, checks/installs dependencies, cleans up old tmux scraper artifacts.
+- **install.sh** — Copies `statusline.sh` to `~/.claude/hooks/`, updates `~/.claude/settings.json` (both under `$CLAUDE_CONFIG_DIR` when set; `install.ps1` ignores it), checks/installs dependencies, cleans up old tmux scraper artifacts.
 - **test_statusline.sh** — Unit + integration tests with simple assert helpers (`assert_eq`, `assert_contains`, `assert_not_contains`).
 
 ### Data Flow
@@ -82,6 +82,7 @@ Tracked upstream: [anthropics/claude-code#13585](https://github.com/anthropics/c
 | `STATUSLINE_STYLE` | `emoji` | `plain`: ANSI colors, 10-block `█` bars, `|` separator, 5h reset as its own segment, no `(no git)` placeholder |
 | `SHOW_SESSIONS` | `0` | `×N` session transcripts (`PROJECTS_DIR/<project>/<session>.jsonl`, depth 2 only, so subagents are left out) written in the last `SESSION_ACTIVE_MIN` minutes |
 | `SHOW_BURN_RATE` | `0` | Tokens/min from the last 400 lines of `transcript_path`: deduplicated on `message.id`, input + cache_creation + output (no cache_read), divided by `BURN_WINDOW_MIN` |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code config directory; default location of the cache, credentials, settings and `projects/`; on macOS the Keychain item `Claude Code-credentials-<first 8 hex of sha256 of this path>` is tried before `Claude Code-credentials`; `install.sh` installs there too |
 | `USAGE_FILE` | `~/.claude/usage-exact.json` | Cache location |
 | `CREDENTIALS_FILE` | `~/.claude/.credentials.json` | OAuth token source; macOS Keychain fallback only when left at the default (tests pass `/dev/null`) |
 | `SETTINGS_FILE` | `~/.claude/settings.json` | Effort-level fallback when stdin has no `effort` (also used by tests) |

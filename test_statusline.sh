@@ -3,6 +3,8 @@
 # shellcheck disable=SC1090  # source <(sed ...) — dynamic, can't be followed
 # shellcheck disable=SC2016  # single-quoted '$1.50' etc. are intentional literal assertions
 
+# The tests isolate by faking HOME: an exported CLAUDE_CONFIG_DIR would send them to the real config.
+unset CLAUDE_CONFIG_DIR
 STATUSLINE_SH="$(dirname "$(realpath "$0")")/statusline.sh"
 PASS=0; FAIL=0
 
@@ -541,6 +543,25 @@ assert_not_contains "token never in curl argv (visible in ps)" "tok-from-keychai
 run_fake_home "$NO_RL" CREDENTIALS_FILE=/dev/null >/dev/null
 assert_eq "explicit CREDENTIALS_FILE never falls back to the Keychain" "" "$(cat "$CALLS")"
 
+# Claude Code names the Keychain item after the profile: sha256 of the config dir, first 8 hex.
+cat > "$FAKE_HOME/bin/security" <<EOF
+#!/bin/sh
+while [ \$# -gt 0 ]; do [ "\$1" = -s ] && service="\$2"; shift; done
+echo "\$service" >> "$CALLS"
+[ -n "\$KEYCHAIN_ONLY" ] && [ "\$service" != "\$KEYCHAIN_ONLY" ] && exit 44
+echo '{"claudeAiOauth":{"accessToken":"tok-from-keychain"}}'
+EOF
+CFG_DIR="/tmp/my config"
+CFG_SUFFIX=$(printf %s "$CFG_DIR" | sha256sum | cut -c1-8)
+run_fake_home "$NO_RL" CLAUDE_CONFIG_DIR="$CFG_DIR" >/dev/null
+assert_eq "CLAUDE_CONFIG_DIR: suffixed Keychain service queried first" "Claude Code-credentials-$CFG_SUFFIX" "$(head -1 "$CALLS")"
+run_fake_home "$NO_RL" CLAUDE_CONFIG_DIR="$CFG_DIR" KEYCHAIN_ONLY="Claude Code-credentials" >/dev/null
+assert_contains "CLAUDE_CONFIG_DIR: falls back to the unsuffixed service" "Bearer tok-from-keychain" "$(cat "$CALLS")"
+assert_eq "CLAUDE_CONFIG_DIR: suffixed then unsuffixed lookup" "Claude Code-credentials-$CFG_SUFFIX
+Claude Code-credentials" "$(grep -v curl "$CALLS")"
+run_fake_home "$NO_RL" >/dev/null
+assert_eq "no CLAUDE_CONFIG_DIR: only the unsuffixed service" "Claude Code-credentials" "$(grep -v curl "$CALLS")"
+
 fake_os Linux
 run_fake_home "$NO_RL" >/dev/null
 assert_eq "no Keychain lookup outside macOS" "" "$(cat "$CALLS")"
@@ -717,6 +738,29 @@ BURN_CANARY=$(mktemp -u); TMPFILES+=("$BURN_CANARY")
 run_statusline "$BURN_JSON" USAGE_FILE=/dev/null SHOW_BURN_RATE=1 \
     BURN_WINDOW_MIN="x[\$(touch $BURN_CANARY)]" >/dev/null
 assert_absent "BURN_WINDOW_MIN goes through num()" "$BURN_CANARY"
+
+# Test 38 — CLAUDE_CONFIG_DIR relocates credentials, cache and lock
+echo ""
+echo "-- Test 38: CLAUDE_CONFIG_DIR --"
+CD_DIR=$(mktemp -d /tmp/test-cd-XXXX)
+mkdir -p "$CD_DIR/home" "$CD_DIR/bin" "$CD_DIR/cfg"
+cat > "$CD_DIR/bin/curl" <<EOF2
+#!/bin/sh
+echo "curl stdin: \$(cat)" >> "$CD_DIR/calls"
+echo '{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00+00:00"},"seven_day":{"utilization":5,"resets_at":"2099-01-01T00:00:00+00:00"}}'
+EOF2
+chmod +x "$CD_DIR/bin/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok-from-config-dir"}}' > "$CD_DIR/cfg/.credentials.json"
+OUT=$(echo '{"model":"claude-sonnet-4-6","context_window":{"used_percentage":0}}' \
+    | env -u CREDENTIALS_FILE -u USAGE_FILE -u XDG_RUNTIME_DIR PATH="$CD_DIR/bin:$PATH" HOME="$CD_DIR/home" \
+        CLAUDE_CONFIG_DIR="$CD_DIR/cfg" SETTINGS_FILE=/dev/null bash "$STATUSLINE_SH" 2>/dev/null)
+assert_contains "credentials read from CLAUDE_CONFIG_DIR" "Bearer tok-from-config-dir" "$(cat "$CD_DIR/calls" 2>/dev/null)"
+assert_contains "usage from the API is shown" "42%" "$OUT"
+[ -f "$CD_DIR/cfg/usage-exact.json" ] && CACHED=yes || CACHED=no
+assert_eq "cache written under CLAUDE_CONFIG_DIR" "yes" "$CACHED"
+[ -e "$CD_DIR/home/.claude" ] && STRAY=yes || STRAY=no
+assert_eq "nothing created under \$HOME/.claude" "no" "$STRAY"
+rm -rf "$CD_DIR"
 
 # Test 37 — a failed API refresh waits REFRESH_INTERVAL before the next curl
 echo ""

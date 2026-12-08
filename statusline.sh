@@ -18,13 +18,14 @@ SHOW_CONTEXT_TOKENS="${SHOW_CONTEXT_TOKENS:-0}"      # 1 = context as "194k/1000
 STATUSLINE_STYLE="${STATUSLINE_STYLE:-emoji}"        # emoji | plain (ANSI colors, no emoji)
 SHOW_SESSIONS="${SHOW_SESSIONS:-0}"                  # 1 = count of sessions active in the last SESSION_ACTIVE_MIN minutes
 SESSION_ACTIVE_MIN="${SESSION_ACTIVE_MIN:-5}"
-PROJECTS_DIR="${PROJECTS_DIR:-$HOME/.claude/projects}"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+PROJECTS_DIR="${PROJECTS_DIR:-$CLAUDE_DIR/projects}"
 SHOW_BURN_RATE="${SHOW_BURN_RATE:-0}"                # 1 = tokens/min over the last BURN_WINDOW_MIN minutes
 BURN_WINDOW_MIN="${BURN_WINDOW_MIN:-10}"
-USAGE_FILE="${USAGE_FILE:-$HOME/.claude/usage-exact.json}"
-DEFAULT_CREDENTIALS_FILE="$HOME/.claude/.credentials.json"
+USAGE_FILE="${USAGE_FILE:-$CLAUDE_DIR/usage-exact.json}"
+DEFAULT_CREDENTIALS_FILE="$CLAUDE_DIR/.credentials.json"
 CREDENTIALS_FILE="${CREDENTIALS_FILE:-$DEFAULT_CREDENTIALS_FILE}"
-SETTINGS_FILE="${SETTINGS_FILE:-$HOME/.claude/settings.json}"
+SETTINGS_FILE="${SETTINGS_FILE:-$CLAUDE_DIR/settings.json}"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 tz_date() {
@@ -306,8 +307,19 @@ read_oauth_token() {
     # never fall through to the real Keychain.
     [ "$CREDENTIALS_FILE" = "$DEFAULT_CREDENTIALS_FILE" ] || return
     if [ "$(uname)" = "Darwin" ] && command -v security >/dev/null 2>&1; then
-        security find-generic-password -s "Claude Code-credentials" -a "$(whoami)" -w 2>/dev/null \
-            | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null
+        local service services=("Claude Code-credentials") profile_hash token
+        # With CLAUDE_CONFIG_DIR, recent Claude Code keeps the login under a
+        # per-profile service: sha256 of the dir as given, first 8 hex chars.
+        # Older versions use the plain name, so it stays as the fallback.
+        if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+            profile_hash=$(printf %s "$CLAUDE_CONFIG_DIR" | { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-8)
+            [ -n "$profile_hash" ] && services=("Claude Code-credentials-$profile_hash" "${services[@]}")
+        fi
+        for service in "${services[@]}"; do
+            token=$(security find-generic-password -s "$service" -a "$(whoami)" -w 2>/dev/null \
+                | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)
+            [ -n "$token" ] && { echo "$token"; return; }
+        done
     fi
 }
 
@@ -378,7 +390,7 @@ NEED_API=1
 [[ "$REFRESH_INTERVAL" =~ ^[0-9]+$ ]] || REFRESH_INTERVAL=300
 
 # Lock outside world-writable /tmp to avoid a symlink/clobber on shared hosts.
-LOCK_FILE="${XDG_RUNTIME_DIR:-$HOME/.claude}/statusline-refresh.lock"
+LOCK_FILE="${XDG_RUNTIME_DIR:-$CLAUDE_DIR}/statusline-refresh.lock"
 # A failed refresh stamps this file so the next render does not retry curl at once.
 REFRESH_FAIL_STAMP="$USAGE_FILE.fail"
 if [ "$NEED_API" = 1 ] && [ "$(cache_age_sec)" -gt "$REFRESH_INTERVAL" ] \

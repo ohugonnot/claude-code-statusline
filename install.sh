@@ -17,8 +17,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_RAW="https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/main"
-HOOKS_DIR="$HOME/.claude/hooks"
-SETTINGS_FILE="$HOME/.claude/settings.json"
+CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+# Claude Code runs the statusLine command from any cwd, so settings need an absolute path.
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    mkdir -p "$CLAUDE_DIR"
+    CLAUDE_DIR="$(cd "$CLAUDE_DIR" && pwd)"
+fi
+HOOKS_DIR="$CLAUDE_DIR/hooks"
+SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 INSTALL_TTY="${INSTALL_TTY:-/dev/tty}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || echo "")"
 
@@ -106,7 +112,9 @@ echo "  Done"
 echo ""
 echo "Configuring Claude Code..."
 
-STATUS_LINE_CONFIG='{"type":"command","command":"bash ~/.claude/hooks/statusline.sh"}'
+STATUS_LINE_COMMAND='bash ~/.claude/hooks/statusline.sh'
+[ -z "${CLAUDE_CONFIG_DIR:-}" ] || STATUS_LINE_COMMAND="bash \"$HOOKS_DIR/statusline.sh\""
+STATUS_LINE_CONFIG=$(jq -nc --arg command "$STATUS_LINE_COMMAND" '{type: "command", command: $command}')
 
 if [ -f "$SETTINGS_FILE" ]; then
     if ! jq empty "$SETTINGS_FILE" 2>/dev/null; then
@@ -138,4 +146,4 @@ echo ""
 echo "Done! Restart Claude Code to see the status line."
 echo ""
 echo "Test command:"
-echo "  echo '{\"model\":\"claude-sonnet-4-6\",\"context_window\":{\"used_percentage\":42}}' | bash $HOOKS_DIR/statusline.sh"
+echo "  echo '{\"model\":\"claude-sonnet-4-6\",\"context_window\":{\"used_percentage\":42}}' | bash \"$HOOKS_DIR/statusline.sh\""
