@@ -40,13 +40,18 @@ done
 
 if [ ${#MISSING[@]} -gt 0 ]; then
     echo ""
-    # Under `curl | bash` stdin is the script itself, so ask on the terminal.
-    if ! { : < "$INSTALL_TTY"; } 2>/dev/null; then
-        echo "  Missing packages: ${MISSING[*]}" >&2
-        echo "  No terminal to ask on. Install them, then run this installer again." >&2
-        exit 1
+    # Fd 3 is where the answer comes from: stdin, as when run from a file
+    # (`yes | bash install.sh`), unless stdin is the script itself (`curl | bash`).
+    exec 3<&0
+    if [ -z "${BASH_SOURCE[0]:-}" ]; then
+        if ! { : < "$INSTALL_TTY"; } 2>/dev/null; then
+            echo "  Missing packages: ${MISSING[*]}" >&2
+            echo "  No terminal to ask on. Install them, then run this installer again." >&2
+            exit 1
+        fi
+        exec 3< "$INSTALL_TTY"
     fi
-    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer < "$INSTALL_TTY"
+    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3
     if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then
         if command -v apt >/dev/null 2>&1; then
             sudo apt install -y "${MISSING[@]}"
@@ -104,7 +109,7 @@ if [ -f "$SETTINGS_FILE" ]; then
         echo "  settings.json is not valid JSON — fix it manually, statusLine not configured" >&2
         exit 1
     fi
-    cp "$SETTINGS_FILE" "$SETTINGS_FILE.bak"
+    [ -e "$SETTINGS_FILE.bak" ] || cp -p "$SETTINGS_FILE" "$SETTINGS_FILE.bak"
     tmp="$(mktemp)"
     jq --argjson sl "$STATUS_LINE_CONFIG" '
       .statusLine = $sl |

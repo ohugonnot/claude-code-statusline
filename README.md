@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/ma
 
 > Piping a remote script straight into `bash` runs whatever the server returns. If you'd rather inspect first, read it (`curl -fsSL …/install.sh | less`) or use the **Manual** clone-and-run path below.
 
-The installer asks on your terminal before installing a missing `jq` or `curl`; with no terminal it lists them and exits so you can install them first. Your existing `settings.json` is backed up to `settings.json.bak`.
+The installer asks on your terminal before installing a missing `jq` or `curl`; with no terminal it lists them and exits so you can install them first. Your existing `settings.json` is backed up to `settings.json.bak` (only if that file does not exist yet, so an earlier backup is never overwritten).
 
 With custom refresh interval (e.g. every 2 minutes):
 

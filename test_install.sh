@@ -136,9 +136,10 @@ echo ""
 echo "=== Test 4: missing packages — prompt on the terminal, never on the pipe ==="
 FAKE_HOME4=$(mktemp -d); TMPDIRS+=("$FAKE_HOME4")
 mkdir "$FAKE_HOME4/empty-path"
+ln -s "$(command -v dirname)" "$FAKE_HOME4/empty-path/dirname"  # for a script run from a file
 BASH_BIN=$(command -v bash)
-run_without_deps() {  # <tty file> — stdin is closed like an exhausted pipe
-    env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY="$1" "$BASH_BIN" "$INSTALL_SH" 2>&1 < /dev/null
+run_without_deps() {  # <tty file> — the script itself arrives on stdin, like curl | bash
+    env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY="$1" "$BASH_BIN" 2>&1 < "$INSTALL_SH"
 }
 
 OUT=$(run_without_deps /nonexistent); EXIT_CODE=$?
@@ -150,6 +151,11 @@ assert_eq "no terminal: nothing installed" "no" "$INSTALLED"
 echo n > "$FAKE_HOME4/tty-answer"
 OUT=$(run_without_deps "$FAKE_HOME4/tty-answer")
 assert_contains "answer is read from the terminal, not stdin" "Skipped" "$OUT"
+
+# Run from a file (bash install.sh), the answer comes from stdin as before:
+# `yes | bash install.sh` in a Dockerfile or CI must keep working.
+echo n | env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY=/nonexistent "$BASH_BIN" "$INSTALL_SH" > "$FAKE_HOME4/direct-out" 2>&1
+assert_contains "script run from a file: answer is read from stdin" "Skipped" "$(cat "$FAKE_HOME4/direct-out")"
 
 # ── Test 5: settings.json backup and symlink ─────────────────────────────────
 echo ""
@@ -164,6 +170,10 @@ run_install "$FAKE_HOME5" > /dev/null
 assert_eq "symlinked settings.json is still a symlink" "yes" "$LINKED"
 assert_eq "statusLine written through the symlink" "command" "$(jq -r '.statusLine.type // ""' "$FAKE_HOME5/dotfiles/settings.json")"
 assert_eq "original settings saved to settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
+
+
+run_install "$FAKE_HOME5" > /dev/null
+assert_eq "second run keeps the original in settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
