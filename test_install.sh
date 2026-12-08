@@ -151,6 +151,62 @@ FAKE_HOME7=$(mktemp -d); TMPDIRS+=("$FAKE_HOME7")
 (cd "$FAKE_HOME7" && HOME="$FAKE_HOME7" CLAUDE_CONFIG_DIR="rel profile" bash "$INSTALL_SH" > /dev/null 2>&1)
 assert_eq "relative CLAUDE_CONFIG_DIR: command is absolute" "bash \"$FAKE_HOME7/rel profile/hooks/statusline.sh\"" "$(jq -r '.statusLine.command // ""' "$FAKE_HOME7/rel profile/settings.json" 2>/dev/null)"
 
+# ── Test 4: missing packages, piped stdin (curl | bash) ──────────────────────
+# An empty PATH hides jq and curl. INSTALL_TTY stands in for /dev/tty.
+echo ""
+echo "=== Test 4: missing packages — prompt on the terminal, never on the pipe ==="
+FAKE_HOME4=$(mktemp -d); TMPDIRS+=("$FAKE_HOME4")
+mkdir "$FAKE_HOME4/empty-path"
+ln -s "$(command -v dirname)" "$FAKE_HOME4/empty-path/dirname"  # for a script run from a file
+BASH_BIN=$(command -v bash)
+run_without_deps() {  # <tty file> — the script itself arrives on stdin, like curl | bash
+    env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY="$1" "$BASH_BIN" 2>&1 < "$INSTALL_SH"
+}
+
+OUT=$(run_without_deps /nonexistent); EXIT_CODE=$?
+assert_nonzero "no terminal: exits non-zero" "$EXIT_CODE"
+assert_contains "no terminal: names the missing packages" "jq curl" "$OUT"
+[ -e "$FAKE_HOME4/.claude/hooks/statusline.sh" ] && INSTALLED=yes || INSTALLED=no
+assert_eq "no terminal: nothing installed" "no" "$INSTALLED"
+
+echo n > "$FAKE_HOME4/tty-answer"
+OUT=$(run_without_deps "$FAKE_HOME4/tty-answer")
+assert_contains "answer is read from the terminal, not stdin" "Skipped" "$OUT"
+
+# Run from a file (bash install.sh), the answer comes from stdin as before:
+# `yes | bash install.sh` in a Dockerfile or CI must keep working.
+echo n | env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY=/nonexistent "$BASH_BIN" "$INSTALL_SH" > "$FAKE_HOME4/direct-out" 2>&1
+assert_contains "script run from a file: answer is read from stdin" "Skipped" "$(cat "$FAKE_HOME4/direct-out")"
+
+# stdin at EOF (`bash install.sh </dev/null`): same message as no terminal, not a silent exit.
+OUT=$(env PATH="$FAKE_HOME4/empty-path" HOME="$FAKE_HOME4" INSTALL_TTY=/nonexistent "$BASH_BIN" "$INSTALL_SH" 2>&1 < /dev/null); EXIT_CODE=$?
+assert_nonzero "stdin at EOF: exits non-zero" "$EXIT_CODE"
+assert_contains "stdin at EOF: says to install and run again" "run this installer again" "$OUT"
+
+# ── Test 5: settings.json backup and symlink ─────────────────────────────────
+echo ""
+echo "=== Test 5: settings.json backed up, symlink kept ==="
+FAKE_HOME5=$(mktemp -d); TMPDIRS+=("$FAKE_HOME5")
+mkdir -p "$FAKE_HOME5/.claude" "$FAKE_HOME5/dotfiles"
+printf '{"theme":"dark"}' > "$FAKE_HOME5/dotfiles/settings.json"
+ln -s "$FAKE_HOME5/dotfiles/settings.json" "$FAKE_HOME5/.claude/settings.json"
+[ -L "$FAKE_HOME5/.claude/settings.json" ] && CAN_SYMLINK=yes || CAN_SYMLINK=no
+
+run_install "$FAKE_HOME5" > /dev/null
+if [ "$CAN_SYMLINK" = yes ]; then
+    [ -L "$FAKE_HOME5/.claude/settings.json" ] && LINKED=yes || LINKED=no
+    assert_eq "symlinked settings.json is still a symlink" "yes" "$LINKED"
+    assert_eq "statusLine written through the symlink" "command" "$(jq -r '.statusLine.type // ""' "$FAKE_HOME5/dotfiles/settings.json")"
+else
+    # Git Bash copies on `ln -s` unless symlinks are enabled
+    echo "  - skipped: symlink checks (ln -s made a copy)"
+fi
+assert_eq "original settings saved to settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
+
+
+run_install "$FAKE_HOME5" > /dev/null
+assert_eq "second run keeps the original in settings.json.bak" '{"theme":"dark"}' "$(cat "$FAKE_HOME5/.claude/settings.json.bak" 2>/dev/null)"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

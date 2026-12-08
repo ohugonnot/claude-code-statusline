@@ -74,7 +74,7 @@ Tracked upstream: [anthropics/claude-code#13585](https://github.com/anthropics/c
 | Variable | Default | Notes |
 |----------|---------|-------|
 | `TIMEZONE` | system | Override for display (e.g. `America/New_York`) |
-| `REFRESH_INTERVAL` | `300` | Seconds between API calls — do not set to 0 (rate limiting) |
+| `REFRESH_INTERVAL` | `300` | Seconds between API calls, failed ones included — do not set to 0 (rate limiting) |
 | `SHOW_WEEKLY` | `0` | Set to `1` to show weekly + per-model quotas |
 | `SHOW_MODEL_WEEKLY` | `1` | `0` hides the per-model quota; with both windows on stdin, `NEED_API` drops to 0 |
 | `SHOW_DIR` | `0` | Leading project directory name (handles `\` paths) |

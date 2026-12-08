@@ -11,7 +11,7 @@ PASS=0; FAIL=0
 # Track temp files for cleanup
 TMPFILES=()
 cleanup_tests() {
-    for f in "${TMPFILES[@]}"; do rm -f "$f"; done
+    for f in "${TMPFILES[@]}"; do rm -f "$f" "$f.fail"; done
 }
 trap cleanup_tests EXIT INT TERM
 
@@ -278,6 +278,7 @@ assert_contains "100% all full" "▓▓▓▓▓▓" "$OUT"
 # Test 12 — Missing usage file
 echo ""
 echo "-- Test 12: no cache --"
+TMPFILES+=(/tmp/nonexistent-xxxxx.json)
 OUT=$(run_statusline '{"model":"claude-sonnet-4-6","context_window":{"used_percentage":20}}' \
     USAGE_FILE=/tmp/nonexistent-xxxxx.json)
 assert_not_contains "no ⏳" "⏳" "$OUT"
@@ -760,6 +761,96 @@ assert_eq "cache written under CLAUDE_CONFIG_DIR" "yes" "$CACHED"
 [ -e "$CD_DIR/home/.claude" ] && STRAY=yes || STRAY=no
 assert_eq "nothing created under \$HOME/.claude" "no" "$STRAY"
 rm -rf "$CD_DIR"
+
+# Test 37 — a failed API refresh waits REFRESH_INTERVAL before the next curl
+echo ""
+echo "-- Test 37: API failure backoff --"
+BO_DIR=$(mktemp -d /tmp/test-bo-XXXX)
+printf '#!/bin/sh\necho called >> "%s/calls"\nexit 22\n' "$BO_DIR" > "$BO_DIR/curl"
+chmod +x "$BO_DIR/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok"}}' > "$BO_DIR/creds.json"
+render_failing_api() {
+    echo '{"model":"claude-sonnet-4-6"}' | env PATH="$BO_DIR:$PATH" XDG_RUNTIME_DIR="$BO_DIR" \
+        CREDENTIALS_FILE="$BO_DIR/creds.json" USAGE_FILE="$BO_DIR/usage.json" SETTINGS_FILE=/dev/null \
+        SHOW_WEEKLY=1 bash "$STATUSLINE_SH" 2>/dev/null
+}
+bo_calls() { wc -l < "$BO_DIR/calls" | tr -d ' '; }
+: > "$BO_DIR/calls"
+render_failing_api >/dev/null; render_failing_api >/dev/null
+assert_eq "failed refresh: second render does not call curl again" "1" "$(bo_calls)"
+touch_ago 6 "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_eq "failed refresh: retried once REFRESH_INTERVAL has passed" "2" "$(bo_calls)"
+assert_absent "failure leaves no cache to serve" "$BO_DIR/usage.json"
+
+echo '{}' > "$BO_DIR/creds.json"
+rm -f "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_absent "missing token is not stamped as an API failure" "$BO_DIR/usage.json.fail"
+
+# A refresh that works clears the stamp, so a later failure backs off from its own time.
+printf '#!/bin/sh\necho '"'"'{"five_hour":{"utilization":10,"resets_at":"2099-01-01T00:00:00+00:00"},"seven_day":{"utilization":20,"resets_at":"2099-01-01T00:00:00+00:00"}}'"'"'\n' > "$BO_DIR/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok"}}' > "$BO_DIR/creds.json"
+touch_ago 6 "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_eq "successful refresh wrote the cache" "yes" "$([ -s "$BO_DIR/usage.json" ] && echo yes || echo no)"
+assert_absent "successful refresh clears the failure stamp" "$BO_DIR/usage.json.fail"
+rm -rf "$BO_DIR"
+
+# Test 40 — model ids of versions without a hardcoded case follow the same short forms
+echo ""
+echo "-- Test 40: generic model id shortening --"
+while IFS='|' read -r model_id shown; do
+    OUT=$(run_statusline "{\"model\":\"$model_id\"}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_id -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+claude-opus-4-7|Opus 4.7
+claude-sonnet-4-7|Snt 4.7
+claude-haiku-4-7|Haiku 4
+claude-opus-4-10|Opus 4.10
+claude-opus-4-7-20260101|Opus 4.7
+claude-sonnet-4-20250514|claude-sonnet-4-20250514
+claude-3-5-sonnet-20241022|claude-3-5-sonnet-20241022
+CASES
+
+# Claude Code sends the model as an object: display_name when present, else id
+echo ""
+echo "-- Test 41: object-shaped model --"
+while IFS='|' read -r model_json shown; do
+    OUT=$(run_statusline "{\"model\":$model_json}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_json -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+{"id":"claude-sonnet-4-7","display_name":"Sonnet 4.7"}|Snt 4.7
+{"id":"claude-opus-4-7","display_name":"Opus 4.7 (1M context)"}|Opus 4.7
+{"id":"claude-haiku-4-7","display_name":"Haiku 4.7"}|Haiku 4
+{"id":"claude-opus-4-10","display_name":"Opus 4.10"}|Opus 4.10
+{"id":"claude-opus-4-7"}|Opus 4.7
+{"id":"claude-sonnet-4-6","display_name":"Sonnet 4.6"}|Snt 4.6
+{"id":"claude-sonnet-4-20250514"}|claude-sonnet-4-20250514
+{"id":"x","display_name":"Mystery 9"}|Mystery 9
+CASES
+
+# Test 39 — detached HEAD shows the short sha, "(no git)" is for non-repos only
+echo ""
+echo "-- Test 39: detached HEAD --"
+DH_DIR=$(mktemp -d /tmp/test-dh-XXXX)
+git -C "$DH_DIR" init -q
+git -C "$DH_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+DH_SHA=$(git -C "$DH_DIR" rev-parse --short HEAD)
+DH_JSON="{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$DH_DIR\"}}"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_not_contains "on a branch: no sha" "@$DH_SHA" "$OUT"
+git -C "$DH_DIR" checkout -q --detach
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: @short-sha" "🌿 @$DH_SHA" "$OUT"
+assert_not_contains "detached HEAD: not '(no git)'" "(no git)" "$OUT"
+echo x > "$DH_DIR/untracked"
+OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
+assert_contains "detached HEAD: dirty marker" "@${DH_SHA}★" "$OUT"
+NOGIT_DIR=$(mktemp -d /tmp/test-nogit-XXXX)
+OUT=$(run_statusline "{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$NOGIT_DIR\"}}" USAGE_FILE=/dev/null)
+assert_contains "outside a work tree: still '(no git)'" "(no git)" "$OUT"
+rm -rf "$DH_DIR" "$NOGIT_DIR"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""

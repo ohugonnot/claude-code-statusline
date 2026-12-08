@@ -20,7 +20,7 @@ Color-coded progress bars: 🟢 under 50% │ 🟡 50-80% │ 🔴 80% and above
 
 | Segment | Example | Description |
 |---------|---------|-------------|
-| **Git** | `🌿 main★` | Current branch + `★` if dirty |
+| **Git** | `🌿 main★` | Current branch (`@abc1234` on a detached HEAD) + `★` if dirty |
 | **Model** | `Opus 4.6` | Active model. With effort set: `Opus 4.6/mx` |
 | **Context** | `🟢 Ctx ▓▓▓░░░ 42%` | Context window fill. Shows `1M` for 1M context |
 | **Session** | `⏳ 🟡 ▓▓░░░░ 35% ↻ 2h30m` | 5-hour session quota + countdown to reset |
@@ -92,6 +92,8 @@ curl -fsSL https://raw.githubusercontent.com/ohugonnot/claude-code-statusline/ma
 
 > Piping a remote script straight into `bash` runs whatever the server returns. If you'd rather inspect first, read it (`curl -fsSL …/install.sh | less`) or use the **Manual** clone-and-run path below.
 
+The installer asks on your terminal before installing a missing `jq` or `curl`; with no terminal it lists them and exits so you can install them first. Your existing `settings.json` is backed up to `settings.json.bak` (only if that file does not exist yet, so an earlier backup is never overwritten).
+
 With custom refresh interval (e.g. every 2 minutes):
 
 ```bash
@@ -134,7 +136,7 @@ Export in your shell profile or edit the top of `statusline.sh`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REFRESH_INTERVAL` | `300` | Seconds between API calls — **do not set to 0** (causes rate limiting) |
+| `REFRESH_INTERVAL` | `300` | Seconds between API calls, failed ones included — **do not set to 0** (causes rate limiting) |
 | `SHOW_WEEKLY` | `0` | Set to `1` to show weekly + per-model quotas |
 | `SHOW_MODEL_WEEKLY` | `1` | Set to `0` to drop the per-model quota. When Claude Code sends both quota windows on stdin, the script then makes no API call at all |
 | `SHOW_DIR` | `0` | Set to `1` to start the line with the project directory name |
@@ -162,11 +164,11 @@ You may have been rate-limited by the Anthropic API (e.g. `REFRESH_INTERVAL` was
 > **Multiple Claude Code windows?** When the API fallback is in use, all windows share the same cache file (`~/.claude/usage-exact.json`). Whichever window renders first past the `REFRESH_INTERVAL` mark calls the API and refreshes the cache for all others. On Linux a `flock` prevents simultaneous calls; macOS has no `flock`, so two windows refreshing at the same moment may each make one call. When the native stdin field is available, no API calls happen at all.
 
 **Usage bars missing?**
-Check that `~/.claude/.credentials.json` exists and contains a valid `claudeAiOauth.accessToken`. This file is created automatically when you log into Claude Code. On macOS, Claude Code stores the token in the Keychain instead, and the statusline reads it from there.
+Check that `~/.claude/.credentials.json` exists and contains a valid `claudeAiOauth.accessToken`. This file is created automatically when you log into Claude Code. On macOS, Claude Code stores the token in the Keychain instead, and the statusline reads it from there. After fixing it, the bars can take up to `REFRESH_INTERVAL` to show (a failed API call is not retried before then; the Force a refresh step below skips the wait).
 
 **Force a refresh:**
 ```bash
-rm -f ~/.claude/usage-exact.json
+rm -f ~/.claude/usage-exact.json ~/.claude/usage-exact.json.fail
 ```
 
 **Check cached data:**
@@ -193,7 +195,7 @@ tmux kill-session -t claude-usage-bg 2>/dev/null
 
 ```bash
 rm -f ~/.claude/hooks/statusline.sh
-rm -f ~/.claude/usage-exact.json
+rm -f ~/.claude/usage-exact.json ~/.claude/usage-exact.json.fail
 # Remove the "statusLine" key from ~/.claude/settings.json
 ```
 
