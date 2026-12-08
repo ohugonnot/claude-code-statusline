@@ -55,7 +55,7 @@ if [ ${#MISSING[@]} -gt 0 ]; then
     else
         exec 3<&0
     fi
-    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3 || no_answer
+    read -rp "Install missing packages (${MISSING[*]})? [Y/n] " answer <&3 || [ -n "$answer" ] || no_answer
     if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then
         if command -v apt >/dev/null 2>&1; then
             sudo apt install -y "${MISSING[@]}"
