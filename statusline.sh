@@ -63,9 +63,10 @@ file_mtime() {
     fi
 }
 
-cache_age_sec() {
-    [ ! -f "$USAGE_FILE" ] && echo 999999 && return
-    local age=$(( $(date +%s) - $(file_mtime "$USAGE_FILE") ))
+cache_age_sec() {  # [file] — defaults to the usage cache
+    local file="${1:-$USAGE_FILE}"
+    [ ! -f "$file" ] && echo 999999 && return
+    local age=$(( $(date +%s) - $(file_mtime "$file") ))
     [ "$age" -lt 0 ] && age=0
     echo "$age"
 }
@@ -310,10 +311,11 @@ read_oauth_token() {
     fi
 }
 
+# Returns 1 on a real API failure (curl or bad body), 2 when there is no token.
 refresh_usage_api() {
     local token
     token=$(read_oauth_token)
-    [ -z "$token" ] && return 1
+    [ -z "$token" ] && return 2
     local resp
     # Header via stdin (-H @-), not argv: other local users can read argv in ps.
     resp=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 3 \
@@ -356,7 +358,7 @@ refresh_usage_api() {
                     } else null end))
         }
     }' > "$tmp"; then
-        mv "$tmp" "$USAGE_FILE"
+        mv "$tmp" "$USAGE_FILE" && rm -f "$REFRESH_FAIL_STAMP"
     else
         rm -f "$tmp"; return 1
     fi
@@ -377,14 +379,17 @@ NEED_API=1
 
 # Lock outside world-writable /tmp to avoid a symlink/clobber on shared hosts.
 LOCK_FILE="${XDG_RUNTIME_DIR:-$HOME/.claude}/statusline-refresh.lock"
-if [ "$NEED_API" = 1 ] && [ "$(cache_age_sec)" -gt "$REFRESH_INTERVAL" ]; then
+# A failed refresh stamps this file so the next render does not retry curl at once.
+REFRESH_FAIL_STAMP="$USAGE_FILE.fail"
+if [ "$NEED_API" = 1 ] && [ "$(cache_age_sec)" -gt "$REFRESH_INTERVAL" ] \
+    && [ "$(cache_age_sec "$REFRESH_FAIL_STAMP")" -gt "$REFRESH_INTERVAL" ]; then
     # 2>/dev/null: if the lock dir is missing, skip the refresh quietly (no stderr noise)
     if command -v flock >/dev/null 2>&1; then
-        ( flock -n 9 || exit 0; refresh_usage_api ) 9>"$LOCK_FILE" 2>/dev/null
+        ( flock -n 9 || exit 0; refresh_usage_api; [ $? -eq 1 ] && touch "$REFRESH_FAIL_STAMP" ) 9>"$LOCK_FILE" 2>/dev/null
     else
         # macOS has no `flock`. Without a lock, windows that render while the
         # cache is stale each make their own call; better than never refreshing.
-        refresh_usage_api 2>/dev/null
+        refresh_usage_api 2>/dev/null; [ $? -eq 1 ] && touch "$REFRESH_FAIL_STAMP" 2>/dev/null
     fi
 fi
 
