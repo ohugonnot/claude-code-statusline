@@ -733,6 +733,23 @@ claude-sonnet-4-20250514|claude-sonnet-4-20250514
 claude-3-5-sonnet-20241022|claude-3-5-sonnet-20241022
 CASES
 
+# Claude Code sends the model as an object: display_name when present, else id
+echo ""
+echo "-- Test 41: object-shaped model --"
+while IFS='|' read -r model_json shown; do
+    OUT=$(run_statusline "{\"model\":$model_json}" USAGE_FILE=/dev/null SETTINGS_FILE=/dev/null)
+    assert_contains "$model_json -> $shown" "│ $shown │" "$OUT"
+done <<'CASES'
+{"id":"claude-sonnet-4-7","display_name":"Sonnet 4.7"}|Snt 4.7
+{"id":"claude-opus-4-7","display_name":"Opus 4.7 (1M context)"}|Opus 4.7
+{"id":"claude-haiku-4-7","display_name":"Haiku 4.7"}|Haiku 4
+{"id":"claude-opus-4-10","display_name":"Opus 4.10"}|Opus 4.10
+{"id":"claude-opus-4-7"}|Opus 4.7
+{"id":"claude-sonnet-4-6","display_name":"Sonnet 4.6"}|Snt 4.6
+{"id":"claude-sonnet-4-20250514"}|claude-sonnet-4-20250514
+{"id":"x","display_name":"Mystery 9"}|Mystery 9
+CASES
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
