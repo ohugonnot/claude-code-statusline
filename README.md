@@ -134,7 +134,7 @@ Export in your shell profile or edit the top of `statusline.sh`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REFRESH_INTERVAL` | `300` | Seconds between API calls — **do not set to 0** (causes rate limiting) |
+| `REFRESH_INTERVAL` | `300` | Seconds between API calls, failed ones included — **do not set to 0** (causes rate limiting) |
 | `SHOW_WEEKLY` | `0` | Set to `1` to show weekly + per-model quotas |
 | `SHOW_MODEL_WEEKLY` | `1` | Set to `0` to drop the per-model quota. When Claude Code sends both quota windows on stdin, the script then makes no API call at all |
 | `SHOW_DIR` | `0` | Set to `1` to start the line with the project directory name |

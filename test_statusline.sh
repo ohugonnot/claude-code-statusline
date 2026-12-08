@@ -717,6 +717,28 @@ run_statusline "$BURN_JSON" USAGE_FILE=/dev/null SHOW_BURN_RATE=1 \
     BURN_WINDOW_MIN="x[\$(touch $BURN_CANARY)]" >/dev/null
 assert_absent "BURN_WINDOW_MIN goes through num()" "$BURN_CANARY"
 
+# Test 37 — a failed API refresh waits REFRESH_INTERVAL before the next curl
+echo ""
+echo "-- Test 37: API failure backoff --"
+BO_DIR=$(mktemp -d /tmp/test-bo-XXXX)
+printf '#!/bin/sh\necho called >> "%s/calls"\nexit 22\n' "$BO_DIR" > "$BO_DIR/curl"
+chmod +x "$BO_DIR/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok"}}' > "$BO_DIR/creds.json"
+render_failing_api() {
+    echo '{"model":"claude-sonnet-4-6"}' | env PATH="$BO_DIR:$PATH" XDG_RUNTIME_DIR="$BO_DIR" \
+        CREDENTIALS_FILE="$BO_DIR/creds.json" USAGE_FILE="$BO_DIR/usage.json" SETTINGS_FILE=/dev/null \
+        SHOW_WEEKLY=1 bash "$STATUSLINE_SH" 2>/dev/null
+}
+bo_calls() { wc -l < "$BO_DIR/calls" | tr -d ' '; }
+: > "$BO_DIR/calls"
+render_failing_api >/dev/null; render_failing_api >/dev/null
+assert_eq "failed refresh: second render does not call curl again" "1" "$(bo_calls)"
+touch_ago 6 "$BO_DIR/usage.json.fail"
+render_failing_api >/dev/null
+assert_eq "failed refresh: retried once REFRESH_INTERVAL has passed" "2" "$(bo_calls)"
+assert_absent "failure leaves no cache to serve" "$BO_DIR/usage.json"
+rm -rf "$BO_DIR"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
