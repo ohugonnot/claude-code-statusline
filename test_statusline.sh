@@ -717,6 +717,29 @@ run_statusline "$BURN_JSON" USAGE_FILE=/dev/null SHOW_BURN_RATE=1 \
     BURN_WINDOW_MIN="x[\$(touch $BURN_CANARY)]" >/dev/null
 assert_absent "BURN_WINDOW_MIN goes through num()" "$BURN_CANARY"
 
+# Test 38 — CLAUDE_CONFIG_DIR relocates credentials, cache and lock
+echo ""
+echo "-- Test 38: CLAUDE_CONFIG_DIR --"
+CD_DIR=$(mktemp -d /tmp/test-cd-XXXX)
+mkdir -p "$CD_DIR/home" "$CD_DIR/bin" "$CD_DIR/cfg"
+cat > "$CD_DIR/bin/curl" <<EOF2
+#!/bin/sh
+echo "curl stdin: \$(cat)" >> "$CD_DIR/calls"
+echo '{"five_hour":{"utilization":42,"resets_at":"2099-01-01T00:00:00+00:00"},"seven_day":{"utilization":5,"resets_at":"2099-01-01T00:00:00+00:00"}}'
+EOF2
+chmod +x "$CD_DIR/bin/curl"
+echo '{"claudeAiOauth":{"accessToken":"tok-from-config-dir"}}' > "$CD_DIR/cfg/.credentials.json"
+OUT=$(echo '{"model":"claude-sonnet-4-6","context_window":{"used_percentage":0}}' \
+    | env -u CREDENTIALS_FILE -u USAGE_FILE -u XDG_RUNTIME_DIR PATH="$CD_DIR/bin:$PATH" HOME="$CD_DIR/home" \
+        CLAUDE_CONFIG_DIR="$CD_DIR/cfg" SETTINGS_FILE=/dev/null bash "$STATUSLINE_SH" 2>/dev/null)
+assert_contains "credentials read from CLAUDE_CONFIG_DIR" "Bearer tok-from-config-dir" "$(cat "$CD_DIR/calls" 2>/dev/null)"
+assert_contains "usage from the API is shown" "42%" "$OUT"
+[ -f "$CD_DIR/cfg/usage-exact.json" ] && CACHED=yes || CACHED=no
+assert_eq "cache written under CLAUDE_CONFIG_DIR" "yes" "$CACHED"
+[ -e "$CD_DIR/home/.claude" ] && STRAY=yes || STRAY=no
+assert_eq "nothing created under \$HOME/.claude" "no" "$STRAY"
+rm -rf "$CD_DIR"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

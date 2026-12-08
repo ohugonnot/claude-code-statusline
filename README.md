@@ -143,6 +143,7 @@ Export in your shell profile or edit the top of `statusline.sh`:
 | `SHOW_SESSIONS` | `0` | Set to `1` to show `×N`, the number of sessions whose transcript changed in the last `SESSION_ACTIVE_MIN` minutes (default `5`). Subagents are not counted |
 | `SHOW_BURN_RATE` | `0` | Set to `1` to show `🔥 2.5k/min`, the session's tokens per minute over the last `BURN_WINDOW_MIN` minutes (default `10`). Cache reads are left out. Only the last 400 lines (2 MB at most) of the transcript are read, so a busy session can cover less than the window |
 | `TIMEZONE` | *(system default)* | Override display timezone (e.g. `America/New_York`) |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Claude Code config directory; default location of the cache, credentials, settings and `projects/` |
 | `USAGE_FILE` | `~/.claude/usage-exact.json` | Cache file path |
 | `CREDENTIALS_FILE` | `~/.claude/.credentials.json` | OAuth credentials path (on macOS, the Keychain is read when this default file is missing) |
 | `SETTINGS_FILE` | `~/.claude/settings.json` | Effort level, used only when Claude Code does not send it on stdin |
