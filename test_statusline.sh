@@ -733,7 +733,7 @@ assert_contains "detached HEAD: @short-sha" "🌿 @$DH_SHA" "$OUT"
 assert_not_contains "detached HEAD: not '(no git)'" "(no git)" "$OUT"
 echo x > "$DH_DIR/untracked"
 OUT=$(run_statusline "$DH_JSON" USAGE_FILE=/dev/null)
-assert_contains "detached HEAD: dirty marker" "@$DH_SHA★" "$OUT"
+assert_contains "detached HEAD: dirty marker" "@${DH_SHA}★" "$OUT"
 NOGIT_DIR=$(mktemp -d /tmp/test-nogit-XXXX)
 OUT=$(run_statusline "{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_dir\":\"$NOGIT_DIR\"}}" USAGE_FILE=/dev/null)
 assert_contains "outside a work tree: still '(no git)'" "(no git)" "$OUT"
