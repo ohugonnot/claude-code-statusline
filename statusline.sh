@@ -5,7 +5,7 @@
 # Dependencies: bash, jq, curl
 # License: MIT
 #
-# Default: 🌿 main★ │ Snt 4.6 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟡 ▓▓░░░░ 35% ↻ 2h30m │ $0.12 ⏱ 1h4m
+# Default: 🌿 main★ │ Opus 5.5 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m │ $0.42 ⏱ 1h4m
 # ════════════════════════════════════════════════════════════════════════════
 
 # ── Configuration (override via environment variables) ────────────────────────

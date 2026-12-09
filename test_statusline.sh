@@ -852,6 +852,43 @@ OUT=$(run_statusline "{\"model\":\"claude-sonnet-4-6\",\"workspace\":{\"current_
 assert_contains "outside a work tree: still '(no git)'" "(no git)" "$OUT"
 rm -rf "$DH_DIR" "$NOGIT_DIR"
 
+# Test 42 — the README and header examples are real renders of one fixture
+echo ""
+echo "-- Test 42: README examples --"
+DOC_DIR=$(mktemp -d /tmp/test-doc-XXXX)
+git -C "$DOC_DIR" init -q
+git -C "$DOC_DIR" symbolic-ref HEAD refs/heads/main
+git -C "$DOC_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m first
+echo x > "$DOC_DIR/untracked"
+DOC_CACHE=$(mktemp /tmp/test-usage-doc-XXXX.json); TMPFILES+=("$DOC_CACHE")
+echo '{"source":"api","metrics":{"week_model":{"name":"Fable","percent_used":10}}}' > "$DOC_CACHE"
+DOC_NOW=$(date +%s)
+# seven_day reset is Thu 2099-12-31 13:00 UTC, so the weekday never depends on today
+DOC_JSON="{\"model\":{\"display_name\":\"Opus 5.5\"},\"workspace\":{\"current_dir\":\"$DOC_DIR\"},\
+\"context_window\":{\"used_percentage\":42},\"cost\":{\"total_cost_usd\":0.42,\"total_duration_ms\":3840000},\
+\"rate_limits\":{\"five_hour\":{\"used_percentage\":35,\"resets_at\":$(( DOC_NOW + 9059 ))},\
+\"seven_day\":{\"used_percentage\":17,\"resets_at\":4102405200}}}"
+doc_line() {
+    run_statusline "$DOC_JSON" USAGE_FILE="$DOC_CACHE" REFRESH_INTERVAL=999999 SETTINGS_FILE=/dev/null \
+        TIMEZONE=UTC LC_ALL=C "$@" | strip_ansi | sed -E 's#[0-9]{2}:[0-9]{2}/[0-9]{2}:[0-9]{2}#14:20/16:50#'
+}
+# CRLF-proof: Windows CI checks README.md out with CRLF
+readme_line() { tr -d '\r' < "$REPO_DIR/README.md" | grep -xF -- "$1"; }
+DOC_DEFAULT=$(doc_line)
+DOC_WEEKLY=$(doc_line SHOW_WEEKLY=1)
+DOC_PLAIN=$(doc_line SHOW_WEEKLY=1 STATUSLINE_STYLE=plain)
+# An empty render would match README's blank lines: make sure each one rendered.
+for doc_render in "$DOC_DEFAULT" "$DOC_WEEKLY" "$DOC_PLAIN"; do assert_contains "README fixture renders" "Opus 5.5" "$doc_render"; done
+assert_eq "README default example" "$DOC_DEFAULT" "$(readme_line "$DOC_DEFAULT")"
+assert_eq "README SHOW_WEEKLY example" "$DOC_WEEKLY" "$(readme_line "$DOC_WEEKLY")"
+assert_eq "README plain example" "$DOC_PLAIN" "$(readme_line "$DOC_PLAIN")"
+assert_eq "statusline.sh header example" "# Default: $DOC_DEFAULT" "$(grep -F -- "$DOC_DEFAULT" "$STATUSLINE_SH")"
+README_TEXT=$(tr -d '\r' < "$REPO_DIR/README.md")
+while IFS= read -r DOC_SEGMENT; do
+    assert_contains "README table lists segment: $DOC_SEGMENT" "| \`$DOC_SEGMENT\` |" "$README_TEXT"
+done < <(awk -F ' │ ' '{ for (i = 1; i <= NF; i++) print $i }' <<< "$DOC_WEEKLY")
+rm -rf "$DOC_DIR"
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
