@@ -4,9 +4,7 @@
 
 **Know your Claude Code rate limits in real time.** No more guessing when your session or weekly quota resets — see your actual usage data live in the status bar.
 
-```
-🌿 main★ │ Opus 5.5 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m │ $0.42 ⏱ 1h4m
-```
+<img src="docs/example-default.svg" alt="🌿 main★ │ Opus 5.5 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m │ $0.42 ⏱ 1h4m">
 
 ## Why?
 
@@ -20,27 +18,23 @@ Color-coded progress bars: 🟢 under 50% │ 🟡 50-80% │ 🔴 80% and above
 
 | Segment | Example | Description |
 |---------|---------|-------------|
-| **Git** | `🌿 main★` | Current branch (`@abc1234` on a detached HEAD) + `★` if dirty |
-| **Model** | `Opus 5.5` | Active model. With effort set: `Opus 5.5/mx` |
-| **Context** | `🟢 Ctx ▓▓▓░░░ 42%` | Context window fill. Shows `1M` for 1M context |
-| **Session** | `⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m` | 5-hour session quota + countdown to reset |
-| **Cost** | `$0.42 ⏱ 1h4m` | Session cost + wall-clock duration |
+| **Git** | <img src="docs/seg-git.svg" alt="🌿 main★"> | Current branch (`@abc1234` on a detached HEAD) + `★` if dirty |
+| **Model** | <img src="docs/seg-model.svg" alt="Opus 5.5"> | Active model. With effort set: `Opus 5.5/mx` |
+| **Context** | <img src="docs/seg-context.svg" alt="🟢 Ctx ▓▓▓░░░ 42%"> | Context window fill. Shows `1M` for 1M context |
+| **Session** | <img src="docs/seg-session.svg" alt="⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m"> | 5-hour session quota + countdown to reset |
+| **Cost** | <img src="docs/seg-cost.svg" alt="$0.42 ⏱ 1h4m"> | Session cost + wall-clock duration |
 
 With `SHOW_WEEKLY=1`:
 
-```
-🌿 main★ │ Opus 5.5 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m │ 📅 🟢 17% / Fable 🟢 10% ↻ thu 13h │ $0.42 ⏱ 1h4m
-```
+<img src="docs/example-weekly.svg" alt="🌿 main★ │ Opus 5.5 │ 🟢 Ctx ▓▓▓░░░ 42% │ ⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m │ 📅 🟢 17% / Fable 🟢 10% ↻ thu 13h │ $0.42 ⏱ 1h4m">
 
 | Segment | Example | Description |
 |---------|---------|-------------|
-| **Weekly** | `📅 🟢 17% / Fable 🟢 10% ↻ thu 13h` | Weekly all-models quota, then the per-model quota your plan has (named after the model), reset day |
+| **Weekly** | <img src="docs/seg-weekly.svg" alt="📅 🟢 17% / Fable 🟢 10% ↻ thu 13h"> | Weekly all-models quota, then the per-model quota your plan has (named after the model), reset day |
 
 With `SHOW_WEEKLY=1` and `STATUSLINE_STYLE=plain`, the same segments without emoji, colored with ANSI codes, 10-block bars, and the 5-hour reset as a segment of its own (`now/reset (remaining)`):
 
-```
-main★ | Opus 5.5 | Ctx [█████░░░░░] 42% | 5h [████░░░░░░] 35% | 7d [██░░░░░░░░] 17% | Fable [█░░░░░░░░░] 10% | 14:20/16:50 (2h30m) | $0.42 1h4m
-```
+<img src="docs/example-plain.svg" alt="main★ | Opus 5.5 | Ctx [█████░░░░░] 42% | 5h [████░░░░░░] 35% | 7d [██░░░░░░░░] 17% | Fable [█░░░░░░░░░] 10% | 14:20/16:50 (2h30m) | $0.42 1h4m">
 
 Outside a git repository the plain style drops the branch segment instead of printing `(no git)`. It also leaves out the weekly reset day.
 

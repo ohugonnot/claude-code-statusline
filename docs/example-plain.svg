@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1168" height="38" viewBox="0 0 1168 38" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13">
+<rect width="1168" height="38" rx="6" fill="#0d1117"/>
+<text x="12" y="24" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">main</text>
+<text x="48" y="24" text-anchor="middle" fill="#c9d1d9" fill-opacity=".6">&#9733;</text>
+<text x="60" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="76" y="24" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">Opus</text>
+<text x="116" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">5.5</text>
+<text x="148" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="164" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">Ctx</text>
+<text x="196" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">[</text>
+<rect class="b" x="204" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="212" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="220" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="228" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="236" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="244" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="252" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="260" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="268" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="276" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<text x="284" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">]</text>
+<text x="300" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">42%</text>
+<text x="332" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="348" y="24" textLength="16" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">5h</text>
+<text x="372" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">[</text>
+<rect class="b" x="380" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="388" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="396" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="404" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="412" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="420" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="428" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="436" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="444" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="452" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<text x="460" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">]</text>
+<text x="476" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">35%</text>
+<text x="508" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="524" y="24" textLength="16" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">7d</text>
+<text x="548" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">[</text>
+<rect class="b" x="556" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="564" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="572" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="580" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="588" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="596" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="604" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="612" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="620" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="628" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<text x="636" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">]</text>
+<text x="652" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">17%</text>
+<text x="684" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="700" y="24" textLength="40" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">Fable</text>
+<text x="748" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">[</text>
+<rect class="b" x="756" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity="1"/>
+<rect class="b" x="764" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="772" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="780" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="788" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="796" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="804" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="812" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="820" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<rect class="b" x="828" y="12" width="8" height="14" fill="#d7ffd7" fill-opacity=".25"/>
+<text x="836" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">]</text>
+<text x="852" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#d7ffd7">10%</text>
+<text x="884" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="900" y="24" textLength="40" lengthAdjust="spacingAndGlyphs" fill="#c678dd">14:20</text>
+<text x="940" y="24" textLength="48" lengthAdjust="spacingAndGlyphs" fill="#c678dd" fill-opacity=".6">/16:50</text>
+<text x="996" y="24" textLength="56" lengthAdjust="spacingAndGlyphs" fill="#c678dd" fill-opacity=".6">(2h30m)</text>
+<text x="1060" y="24" textLength="8" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9" fill-opacity=".6">|</text>
+<text x="1076" y="24" textLength="40" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">$0.42</text>
+<text x="1124" y="24" textLength="32" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">1h4m</text>
+</svg>

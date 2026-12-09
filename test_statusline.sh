@@ -868,10 +868,12 @@ DOC_JSON="{\"model\":{\"display_name\":\"Opus 5.5\"},\"workspace\":{\"current_di
 \"context_window\":{\"used_percentage\":42},\"cost\":{\"total_cost_usd\":0.42,\"total_duration_ms\":3840000},\
 \"rate_limits\":{\"five_hour\":{\"used_percentage\":35,\"resets_at\":$(( DOC_NOW + 9059 ))},\
 \"seven_day\":{\"used_percentage\":17,\"resets_at\":4102405200}}}"
-doc_line() {
+# Raw ANSI render. The clock sed runs before strip_ansi: in plain style a color code sits after the "now" clock.
+doc_raw() {
     run_statusline "$DOC_JSON" USAGE_FILE="$DOC_CACHE" REFRESH_INTERVAL=999999 SETTINGS_FILE=/dev/null \
-        TIMEZONE=UTC LC_ALL=C "$@" | strip_ansi | sed -E 's#[0-9]{2}:[0-9]{2}/[0-9]{2}:[0-9]{2}#14:20/16:50#'
+        TIMEZONE=UTC LC_ALL=C "$@" | sed -E $'s#[0-9]{2}:[0-9]{2}(\033\\[2m)?/[0-9]{2}:[0-9]{2}#14:20\\1/16:50#'
 }
+doc_line() { doc_raw "$@" | strip_ansi; }
 # CRLF-proof: Windows CI checks README.md out with CRLF
 readme_line() { tr -d '\r' < "$REPO_DIR/README.md" | grep -xF -- "$1"; }
 DOC_DEFAULT=$(doc_line)
@@ -879,14 +881,52 @@ DOC_WEEKLY=$(doc_line SHOW_WEEKLY=1)
 DOC_PLAIN=$(doc_line SHOW_WEEKLY=1 STATUSLINE_STYLE=plain)
 # An empty render would match README's blank lines: make sure each one rendered.
 for doc_render in "$DOC_DEFAULT" "$DOC_WEEKLY" "$DOC_PLAIN"; do assert_contains "README fixture renders" "Opus 5.5" "$doc_render"; done
-assert_eq "README default example" "$DOC_DEFAULT" "$(readme_line "$DOC_DEFAULT")"
-assert_eq "README SHOW_WEEKLY example" "$DOC_WEEKLY" "$(readme_line "$DOC_WEEKLY")"
-assert_eq "README plain example" "$DOC_PLAIN" "$(readme_line "$DOC_PLAIN")"
+# Each example is an <img> whose alt text is the exact render, so the text and the file name stay paired.
+assert_not_contains "README examples need no HTML escaping" '"' "$DOC_DEFAULT$DOC_WEEKLY$DOC_PLAIN"
+assert_eq "README default example" "<img src=\"docs/example-default.svg\" alt=\"$DOC_DEFAULT\">" "$(readme_line "<img src=\"docs/example-default.svg\" alt=\"$DOC_DEFAULT\">")"
+assert_eq "README SHOW_WEEKLY example" "<img src=\"docs/example-weekly.svg\" alt=\"$DOC_WEEKLY\">" "$(readme_line "<img src=\"docs/example-weekly.svg\" alt=\"$DOC_WEEKLY\">")"
+assert_eq "README plain example" "<img src=\"docs/example-plain.svg\" alt=\"$DOC_PLAIN\">" "$(readme_line "<img src=\"docs/example-plain.svg\" alt=\"$DOC_PLAIN\">")"
 assert_eq "statusline.sh header example" "# Default: $DOC_DEFAULT" "$(grep -F -- "$DOC_DEFAULT" "$STATUSLINE_SH")"
 README_TEXT=$(tr -d '\r' < "$REPO_DIR/README.md")
+DOC_SEG_NAMES=(git model context session weekly cost)
+DOC_SEG_INDEX=0
 while IFS= read -r DOC_SEGMENT; do
-    assert_contains "README table lists segment: $DOC_SEGMENT" "| \`$DOC_SEGMENT\` |" "$README_TEXT"
+    assert_contains "README table lists segment: $DOC_SEGMENT" "| <img src=\"docs/seg-${DOC_SEG_NAMES[DOC_SEG_INDEX]}.svg\" alt=\"$DOC_SEGMENT\"> |" "$README_TEXT"
+    DOC_SEG_INDEX=$(( DOC_SEG_INDEX + 1 ))
 done < <(awk -F ' │ ' '{ for (i = 1; i <= NF; i++) print $i }' <<< "$DOC_WEEKLY")
+assert_eq "README table: all 6 segments checked" "${#DOC_SEG_NAMES[@]}" "$DOC_SEG_INDEX"
+
+# Test 43 — the committed SVGs are what docs/ansi2svg.jq renders from the same lines
+echo ""
+echo "-- Test 43: README SVGs --"
+# tr: Windows jq.exe ends lines with CRLF
+doc_svg() { jq -Rj -f "$REPO_DIR/docs/ansi2svg.jq" | tr -d '\r'; }
+# UPDATE_DOCS=1 rewrites the SVGs instead of comparing them
+check_svg() {
+    local svg
+    svg=$(printf '%s\n' "$2" | doc_svg)
+    assert_contains "docs/$1.svg renders" "<svg " "$svg"
+    if [ -n "${UPDATE_DOCS:-}" ]; then
+        # A failed render must not overwrite a good file
+        case $svg in *"<svg "*) printf '%s\n' "$svg" > "$REPO_DIR/docs/$1.svg" ;; esac
+    else
+        assert_eq "docs/$1.svg is up to date (UPDATE_DOCS=1 to regenerate)" "$svg" "$(tr -d '\r' < "$REPO_DIR/docs/$1.svg" 2>/dev/null)"
+    fi
+}
+DOC_WEEKLY_RAW=$(doc_raw SHOW_WEEKLY=1)
+check_svg example-default "$(doc_raw)"
+check_svg example-weekly "$DOC_WEEKLY_RAW"
+check_svg example-plain "$(doc_raw SHOW_WEEKLY=1 STATUSLINE_STYLE=plain)"
+DOC_SEG_INDEX=0
+while IFS= read -r DOC_SEGMENT_RAW; do
+    check_svg "seg-${DOC_SEG_NAMES[DOC_SEG_INDEX]}" "$DOC_SEGMENT_RAW"
+    DOC_SEG_INDEX=$(( DOC_SEG_INDEX + 1 ))
+done < <(awk -F ' │ ' '{ for (i = 1; i <= NF; i++) print $i }' <<< "$DOC_WEEKLY_RAW")
+assert_eq "all 6 table segments rendered" "${#DOC_SEG_NAMES[@]}" "$DOC_SEG_INDEX"
+# Every bar cell of every image is one cell wide: the bars must not depend on the viewer's font.
+# Checked on the files, not on a fresh render, so a generator bug written by UPDATE_DOCS=1 still fails here.
+DOC_BAR_WIDTHS=$(cat "$REPO_DIR"/docs/*.svg 2>/dev/null | tr -d '\r' | grep -o 'class="b"[^>]*' | grep -o 'width="[0-9]*"' | sort -u)
+assert_eq "every SVG bar cell is 8 px wide" 'width="8"' "$DOC_BAR_WIDTHS"
 rm -rf "$DOC_DIR"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
