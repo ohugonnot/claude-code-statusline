@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="38" viewBox="0 0 160 38" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13">
+<rect width="160" height="38" rx="6" fill="#0d1117"/>
+<text x="20" y="24" text-anchor="middle" fill="#c9d1d9">&#128994;</text>
+<text x="36" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">Ctx</text>
+<rect class="b" x="68" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".75"/>
+<rect class="b" x="76" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".75"/>
+<rect class="b" x="84" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".75"/>
+<rect class="b" x="92" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".25"/>
+<rect class="b" x="100" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".25"/>
+<rect class="b" x="108" y="12" width="8" height="14" fill="#c9d1d9" fill-opacity=".25"/>
+<text x="124" y="24" textLength="24" lengthAdjust="spacingAndGlyphs" fill="#c9d1d9">42%</text>
+</svg>

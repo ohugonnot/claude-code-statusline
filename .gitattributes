@@ -1,2 +1,5 @@
 # bash fails on CRLF scripts; Git for Windows checks out CRLF by default.
 *.sh text eol=lf
+# Kept LF: the tests compare these with a fresh render.
+*.svg text eol=lf
+*.jq text eol=lf

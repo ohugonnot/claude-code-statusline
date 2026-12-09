@@ -92,3 +92,5 @@ Tracked upstream: [anthropics/claude-code#13585](https://github.com/anthropics/c
 Unit tests source the helper section of `statusline.sh` (everything above the stdin read, via `sed`) so pure functions like `make_bar`, `num`, `format_remaining` can be called directly. Integration tests pipe JSON through `statusline.sh` with overridden env vars (`USAGE_FILE`, `REFRESH_INTERVAL`, `SETTINGS_FILE`, `CREDENTIALS_FILE=/dev/null`) to control behavior without triggering the real API. To exercise the native path, include a `rate_limits` object in the stdin JSON. Temp files are tracked in `TMPFILES` array and cleaned via trap. Tests that fake `HOME` need a real `jq` binary on PATH: a version-manager shim (mise, asdf) stops resolving and the Keychain tests fail.
 
 To add a test: create a temp JSON cache file, use `run_statusline` helper with appropriate env overrides, assert on stdout.
+
+README images (`docs/*.svg`) come from `docs/ansi2svg.jq` fed with real renders (Test 42/43); regenerate with `UPDATE_DOCS=1 bash test_statusline.sh`.
