@@ -343,6 +343,29 @@ OUT=$(run_statusline '{"model":"claude-sonnet-4-6","context_window":{"used_perce
     USAGE_FILE=/dev/null)
 assert_contains "Ctx label" "Ctx" "$OUT"
 
+# Test 19b — since 2.1.336 the percentage is relative to the auto-compact window
+echo ""
+echo "-- Test 19b: auto-compact window --"
+# ctx_out <version> <tokens> <pct> [env...]: one render for a 1M model
+ctx_out() {
+    local version="$1" tokens="$2" pct="$3"; shift 3
+    run_statusline "{\"version\":\"$version\",\"model\":\"claude-opus-5-5\",\"context_window\":{\"total_input_tokens\":$tokens,\"used_percentage\":$pct,\"context_window_size\":1000000}}" \
+        USAGE_FILE=/dev/null "$@"
+}
+assert_contains "400k window" "400k ▓░░░░░ 11%" "$(ctx_out 2.1.347 45050 11)"
+assert_contains "300k window" "300k ▓▓░░░░ 20%" "$(ctx_out 2.1.347 60000 20)"
+assert_contains "auto-compact off or set to 1M" "1M ▓▓░░░░ 30%" "$(ctx_out 2.1.347 300000 30)"
+assert_contains "first version with the new percentage" "400k" "$(ctx_out 2.1.336 100000 25)"
+assert_contains "later minor version" "400k" "$(ctx_out 2.2.0 100000 25)"
+assert_contains "older version keeps the model size" "1M ▓▓░░░░ 25%" "$(ctx_out 2.1.335 100000 25)"
+assert_contains "several sizes fit a low percentage: no guess" "Ctx ▓░░░░░ 4%" "$(ctx_out 2.1.347 19900 4)"
+assert_contains "no response yet" "Ctx ░░░░░░ 0%" "$(ctx_out 2.1.347 0 null)"
+assert_contains "capped at 100%: no guess" "Ctx ▓▓▓▓▓▓ 100%" "$(ctx_out 2.1.347 450000 100)"
+assert_contains "tokens over the auto-compact window" "100k/400k" "$(ctx_out 2.1.347 100000 25 SHOW_CONTEXT_TOKENS=1)"
+OUT=$(ctx_out 2.1.347 19900 4 SHOW_CONTEXT_TOKENS=1)
+assert_contains "unknown window: tokens alone" "🟢 19k ▓" "$OUT"
+assert_not_contains "unknown window: no model size" "/1000k" "$OUT"
+
 # Test 20 — Native stdin rate_limits are preferred over the cache, and never stale
 echo ""
 echo "-- Test 20: native stdin rate_limits preferred --"

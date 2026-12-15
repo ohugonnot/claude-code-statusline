@@ -14,7 +14,7 @@ REFRESH_INTERVAL="${REFRESH_INTERVAL:-300}"           # seconds between API call
 SHOW_WEEKLY="${SHOW_WEEKLY:-0}"                      # set to 1 to show weekly + per-model quotas
 SHOW_MODEL_WEEKLY="${SHOW_MODEL_WEEKLY:-1}"          # 0 = hide the per-model weekly quota and never call the API for it
 SHOW_DIR="${SHOW_DIR:-0}"                            # 1 = lead with the project directory name
-SHOW_CONTEXT_TOKENS="${SHOW_CONTEXT_TOKENS:-0}"      # 1 = context as "194k/1000k" instead of a percentage
+SHOW_CONTEXT_TOKENS="${SHOW_CONTEXT_TOKENS:-0}"      # 1 = context as "100k/400k" instead of a percentage
 STATUSLINE_STYLE="${STATUSLINE_STYLE:-emoji}"        # emoji | plain (ANSI colors, no emoji)
 SHOW_SESSIONS="${SHOW_SESSIONS:-0}"                  # 1 = count of sessions active in the last SESSION_ACTIVE_MIN minutes
 SESSION_ACTIVE_MIN="${SESSION_ACTIVE_MIN:-5}"
@@ -86,6 +86,32 @@ is_plain() { [ "$STATUSLINE_STYLE" = "plain" ]; }
 # ANSI palette of the plain style
 C_RESET=$'\033[0m' C_DIM=$'\033[2m' C_DIR=$'\033[1;93m' C_TIMER=$'\033[35m'
 C_GREEN=$'\033[38;5;194m' C_ORANGE=$'\033[38;5;208m' C_RED=$'\033[31m'
+
+# compaction_window <tokens> <percent> <model_window> → the window the percentage is
+# relative to, or 0 when unknown. Claude Code never sends it, and the percentage is
+# rounded: the result is kept only when a single multiple of 50k fits.
+compaction_window() {
+    local tokens="$1" pct="$2" model_window="$3" lowest highest candidate
+    { [ "$tokens" -gt 0 ] && [ "$pct" -ge 1 ] && [ "$pct" -lt 100 ]; } || { echo 0; return; }
+    # Bounds valid whether the percentage was rounded down or to the nearest.
+    lowest=$(( 100 * tokens / (pct + 1) ))
+    highest=$(( 200 * tokens / (2 * pct - 1) ))
+    [ "$model_window" -gt 0 ] && [ "$highest" -gt "$model_window" ] && highest=$model_window
+    candidate=$(( (lowest / 50000 + 1) * 50000 ))
+    if [ "$candidate" -le "$highest" ] && [ $(( candidate + 50000 )) -gt "$highest" ]; then
+        echo "$candidate"
+    else
+        echo 0
+    fi
+}
+
+# pct_is_of_compaction_window <version> → since 2.1.336 used_percentage is relative to
+# the auto-compact window; before, to the model's window.
+pct_is_of_compaction_window() {
+    local major minor patch
+    IFS=. read -r major minor patch <<< "$1"
+    [ $(( $(num "$major") * 1000000 + $(num "$minor") * 10000 + $(num "${patch%%[!0-9]*}") )) -ge 2010336 ]
+}
 
 # make_bar <percent> → sets BAR_COLOR and BAR_STR.
 # emoji style: 6 blocks of ▓ and a colored dot; plain style: 10 blocks of █ and an
@@ -196,7 +222,7 @@ JSON=$(cat)
 # jq -j, not -r: the Windows jq.exe ends lines with \r\n, and read would keep the
 # \r on the last field.
 IFS=$'\x1f' read -r J_MODEL_DISPLAY J_MODEL_RAW J_CTX_PCT J_CTX_SIZE J_COST J_DURATION J_CWD \
-    J_RL_5H_PCT J_RL_5H_RESET J_RL_7D_PCT J_RL_7D_RESET J_EFFORT J_CTX_TOKENS J_TRANSCRIPT \
+    J_RL_5H_PCT J_RL_5H_RESET J_RL_7D_PCT J_RL_7D_RESET J_EFFORT J_CTX_TOKENS J_TRANSCRIPT J_VERSION \
     < <(echo "$JSON" | jq -j '[
         (if .model | type == "object" then .model.display_name // "" else "" end),
         (if .model | type == "string" then .model elif .model | type == "object" then .model.id // "" else "" end),
@@ -211,7 +237,8 @@ IFS=$'\x1f' read -r J_MODEL_DISPLAY J_MODEL_RAW J_CTX_PCT J_CTX_SIZE J_COST J_DU
         (.rate_limits.seven_day.resets_at // ""),
         ((.effort | objects | .level | strings) // ""),
         (.context_window.total_input_tokens // 0),
-        ((.transcript_path | strings) // "")
+        ((.transcript_path | strings) // ""),
+        ((.version | strings) // "")
     ] | join("\u001f")' 2>/dev/null)
 
 # ── Model ─────────────────────────────────────────────────────────────────────
@@ -261,8 +288,13 @@ esac
 
 # ── Context window ────────────────────────────────────────────────────────────
 CTX_PERCENT="$(num "${J_CTX_PCT:-0}")"
+CTX_TOK="$(num "$J_CTX_TOKENS")" CTX_MAX="$(num "$J_CTX_SIZE")"
 CTX_LABEL="Ctx"
-[ "$J_CTX_SIZE" -ge 900000 ] 2>/dev/null && CTX_LABEL="1M"   # ≥900k → extended 1M context
+if pct_is_of_compaction_window "$J_VERSION"; then
+    CTX_MAX="$(compaction_window "$CTX_TOK" "$CTX_PERCENT" "$CTX_MAX")"
+    [ "$CTX_MAX" -gt 0 ] && CTX_LABEL="$(( CTX_MAX / 1000 ))k"
+fi
+[ "$CTX_MAX" -ge 900000 ] && CTX_LABEL="1M"
 
 make_bar "$CTX_PERCENT"
 CTX_COLOR="$BAR_COLOR" CTX_BAR="$BAR_STR"
@@ -484,7 +516,6 @@ fi
 
 CTX_TOKENS_STR=""
 if [ "$SHOW_CONTEXT_TOKENS" = "1" ]; then
-    CTX_TOK="$(num "$J_CTX_TOKENS")" CTX_MAX="$(num "$J_CTX_SIZE")"
     if [ "$CTX_TOK" -gt 0 ]; then
         CTX_TOKENS_STR="$(( CTX_TOK / 1000 ))k"
         [ "$CTX_MAX" -gt 0 ] && CTX_TOKENS_STR+="/$(( CTX_MAX / 1000 ))k"

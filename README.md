@@ -20,7 +20,7 @@ Color-coded progress bars: 🟢 under 50% │ 🟡 50-80% │ 🔴 80% and above
 |---------|---------|-------------|
 | **Git** | <img src="docs/seg-git.svg" alt="🌿 main★"> | Current branch (`@abc1234` on a detached HEAD) + `★` if dirty |
 | **Model** | <img src="docs/seg-model.svg" alt="Opus 5.5"> | Active model. With effort set: `Opus 5.5/mx` |
-| **Context** | <img src="docs/seg-context.svg" alt="🟢 Ctx ▓▓▓░░░ 42%"> | Context window fill. Shows `1M` for 1M context |
+| **Context** | <img src="docs/seg-context.svg" alt="🟢 Ctx ▓▓▓░░░ 42%"> | How full the context is. The label is the window the percentage refers to (`400k`, `1M`), or `Ctx` when unknown. See [Context size](#context-size) |
 | **Session** | <img src="docs/seg-session.svg" alt="⏳ 🟢 ▓▓▓░░░ 35% ↻ 2h30m"> | 5-hour session quota + countdown to reset |
 | **Cost** | <img src="docs/seg-cost.svg" alt="$0.42 ⏱ 1h4m"> | Session cost + wall-clock duration |
 
@@ -124,6 +124,16 @@ Merge this key into your existing `~/.claude/settings.json` (create the file if 
 
 > **Migrating from the tmux scraper (pre-v1.3)?** The old tmux+python scraper is no longer needed. Run `install.sh` to upgrade — it will clean up old tmux sessions and lock files automatically.
 
+## Context size
+
+A model with a 1M window usually does not let you fill it: Claude Code compacts the conversation earlier, at the **auto-compact window** (about 400k by default on 1M models today). Since Claude Code 2.1.336, the context percentage is relative to that window, not to the model's.
+
+Claude Code does not send the size of that window to the status line, so the script works it out from the token count and the percentage: 100k tokens at 25% means 400k. The percentage is rounded, so a size is shown only when a single multiple of 50k fits. Otherwise the label is `Ctx`, which is common early in a session and right after a compaction.
+
+Run `/context` to see the exact window, and `/autocompact 300k` to change it for the current model. A size saved per model wins over the top-level `autoCompactWindow` of the same settings file.
+
+Before 2.1.336, the label is the model's window: `1M`, or `Ctx` for a smaller one.
+
 ## Configuration
 
 Export in your shell profile or edit the top of `statusline.sh`:
@@ -134,7 +144,7 @@ Export in your shell profile or edit the top of `statusline.sh`:
 | `SHOW_WEEKLY` | `0` | Set to `1` to show weekly + per-model quotas |
 | `SHOW_MODEL_WEEKLY` | `1` | Set to `0` to drop the per-model quota. When Claude Code sends both quota windows on stdin, the script then makes no API call at all |
 | `SHOW_DIR` | `0` | Set to `1` to start the line with the project directory name |
-| `SHOW_CONTEXT_TOKENS` | `0` | Set to `1` to show context as `194k/1000k` instead of a percentage |
+| `SHOW_CONTEXT_TOKENS` | `0` | Set to `1` to show context as `100k/400k` instead of a percentage. The second number is left out when the window is unknown |
 | `STATUSLINE_STYLE` | `emoji` | Set to `plain` for an emoji-free line in ANSI colors (see above) |
 | `SHOW_SESSIONS` | `0` | Set to `1` to show `×N`, the number of sessions whose transcript changed in the last `SESSION_ACTIVE_MIN` minutes (default `5`). Subagents are not counted |
 | `SHOW_BURN_RATE` | `0` | Set to `1` to show `🔥 2.5k/min`, the session's tokens per minute over the last `BURN_WINDOW_MIN` minutes (default `10`). Cache reads are left out. Only the last 400 lines (2 MB at most) of the transcript are read, so a busy session can cover less than the window |
