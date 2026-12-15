@@ -355,6 +355,17 @@ ctx_out() {
 assert_contains "400k window" "400k ▓░░░░░ 11%" "$(ctx_out 2.1.347 45050 11)"
 assert_contains "300k window" "300k ▓▓░░░░ 20%" "$(ctx_out 2.1.347 60000 20)"
 assert_contains "auto-compact off or set to 1M" "1M ▓▓░░░░ 30%" "$(ctx_out 2.1.347 300000 30)"
+assert_contains "900k is not rounded up to 1M" "900k ▓▓▓░░░ 50%" "$(ctx_out 2.1.347 450000 50)"
+assert_contains "950k is not rounded up to 1M" "950k ▓▓▓░░░ 50%" "$(ctx_out 2.1.347 475000 50)"
+OUT=$(run_statusline '{"version":"2.1.347","model":"claude-opus-5-5","context_window":{"total_input_tokens":525000,"used_percentage":50,"context_window_size":2000000}}' USAGE_FILE=/dev/null)
+assert_contains "over 1M is not rounded down to 1M" "1050k ▓▓▓░░░ 50%" "$OUT"
+assert_contains "percentage rounded up" "400k" "$(ctx_out 2.1.347 110000 28)"
+assert_contains "no size above the model's window" "1M" "$(ctx_out 2.1.347 142500 14)"
+# No dot in the path: the version is split on dots, which would break the payload.
+VERSION_CANARY="/tmp/statusline-version-pwned-$$"; rm -f "$VERSION_CANARY"
+ctx_out "2.x[\$(touch $VERSION_CANARY)].3" 100000 25 >/dev/null
+assert_absent "version goes through num()" "$VERSION_CANARY"
+rm -f "$VERSION_CANARY"
 assert_contains "first version with the new percentage" "400k" "$(ctx_out 2.1.336 100000 25)"
 assert_contains "later minor version" "400k" "$(ctx_out 2.2.0 100000 25)"
 assert_contains "older version keeps the model size" "1M ▓▓░░░░ 25%" "$(ctx_out 2.1.335 100000 25)"

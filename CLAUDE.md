@@ -26,7 +26,7 @@ bash install.sh --refresh 120  # custom interval
 
 Three files, single-purpose each:
 
-- **statusline.sh** (core) — Claude Code status line hook. Reads JSON from stdin (model, context_window, workspace, rate_limits, effort), outputs a formatted status string. Uses native stdin `rate_limits` when present, else refreshes via API when cache is stale.
+- **statusline.sh** (core) — Claude Code status line hook. Reads JSON from stdin (version, model, context_window, workspace, rate_limits, effort), outputs a formatted status string. Uses native stdin `rate_limits` when present, else refreshes via API when cache is stale.
 - **install.sh** — Copies `statusline.sh` to `~/.claude/hooks/`, updates `~/.claude/settings.json` (both under `$CLAUDE_CONFIG_DIR` when set; `install.ps1` ignores it), checks/installs dependencies, cleans up old tmux scraper artifacts.
 - **test_statusline.sh** — Unit + integration tests with simple assert helpers (`assert_eq`, `assert_contains`, `assert_not_contains`).
 
@@ -78,7 +78,7 @@ Tracked upstream: [anthropics/claude-code#13585](https://github.com/anthropics/c
 | `SHOW_WEEKLY` | `0` | Set to `1` to show weekly + per-model quotas |
 | `SHOW_MODEL_WEEKLY` | `1` | `0` hides the per-model quota; with both windows on stdin, `NEED_API` drops to 0 |
 | `SHOW_DIR` | `0` | Leading project directory name (handles `\` paths) |
-| `SHOW_CONTEXT_TOKENS` | `0` | Context as `194k/1000k` (`total_input_tokens` = current context, not a session total) |
+| `SHOW_CONTEXT_TOKENS` | `0` | Context as `100k/400k` (`total_input_tokens` = current context, not a session total). The second number is the auto-compact window, derived by `compaction_window()` since Claude Code 2.1.336 |
 | `STATUSLINE_STYLE` | `emoji` | `plain`: ANSI colors, 10-block `█` bars, `|` separator, 5h reset as its own segment, no `(no git)` placeholder |
 | `SHOW_SESSIONS` | `0` | `×N` session transcripts (`PROJECTS_DIR/<project>/<session>.jsonl`, depth 2 only, so subagents are left out) written in the last `SESSION_ACTIVE_MIN` minutes |
 | `SHOW_BURN_RATE` | `0` | Tokens/min from the last 400 lines of `transcript_path`: deduplicated on `message.id`, input + cache_creation + output (no cache_read), divided by `BURN_WINDOW_MIN` |

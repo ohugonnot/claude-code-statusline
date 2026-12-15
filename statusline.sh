@@ -293,8 +293,10 @@ CTX_LABEL="Ctx"
 if pct_is_of_compaction_window "$J_VERSION"; then
     CTX_MAX="$(compaction_window "$CTX_TOK" "$CTX_PERCENT" "$CTX_MAX")"
     [ "$CTX_MAX" -gt 0 ] && CTX_LABEL="$(( CTX_MAX / 1000 ))k"
+    [ "$CTX_MAX" -eq 1000000 ] && CTX_LABEL="1M"
+elif [ "$CTX_MAX" -ge 900000 ]; then
+    CTX_LABEL="1M"
 fi
-[ "$CTX_MAX" -ge 900000 ] && CTX_LABEL="1M"
 
 make_bar "$CTX_PERCENT"
 CTX_COLOR="$BAR_COLOR" CTX_BAR="$BAR_STR"

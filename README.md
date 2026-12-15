@@ -126,7 +126,7 @@ Merge this key into your existing `~/.claude/settings.json` (create the file if 
 
 ## Context size
 
-A model with a 1M window usually does not let you fill it: Claude Code compacts the conversation earlier, at the **auto-compact window** (about 400k by default on 1M models today). Since Claude Code 2.1.336, the context percentage is relative to that window, not to the model's.
+A model with a 1M window usually does not let you fill it: Claude Code compacts the conversation earlier, at the **auto-compact window** (about 400k by default on current 1M models). Since Claude Code 2.1.336, the context percentage is relative to that window, not to the model's.
 
 Claude Code does not send the size of that window to the status line, so the script works it out from the token count and the percentage: 100k tokens at 25% means 400k. The percentage is rounded, so a size is shown only when a single multiple of 50k fits. Otherwise the label is `Ctx`, which is common early in a session and right after a compaction.
 
